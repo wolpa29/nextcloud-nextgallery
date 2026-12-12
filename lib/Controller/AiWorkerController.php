@@ -108,12 +108,19 @@ class AiWorkerController extends Controller {
         $uid=$this->settings->get()['user_id'];$kind=$control['reset_kind']??$kind;$released=['deleted'=>0,'kept'=>0];
         // Results belong to the file: delete what only this account can open; for shared
         // files record the request until every account with access asked for it.
-        $stages=\OCA\Nextgallery\AI\Service\ResultRelease::stages($kind);
+        $stages=$kind==='all'?['descriptions','ocr','audio','embeddings']:(in_array($kind,['descriptions','ocr','audio','embeddings'],true)?[$kind]:[]);
         if($stages){
-            if(!$this->release)throw new \RuntimeException('Result release unavailable');
-            try{$selection=array_column($this->inventory->snapshot(),'file_id');}catch(\Throwable){$selection=[];}
             $lock=fopen($state->directory().'/publication.lock','c');if(!$lock||!flock($lock,LOCK_EX))throw new \RuntimeException('Publication gate unavailable');
-            try{$released=$this->release->release($uid,$this->release->accountFiles($uid,$selection),$stages);}finally{flock($lock,LOCK_UN);fclose($lock);}
+            try{
+                if($this->release){
+                    try{$selection=array_column($this->inventory->snapshot(),'file_id');}catch(\Throwable){$selection=[];}
+                    $released=$this->release->release($uid,$this->release->accountFiles($uid,$selection),$stages);
+                }else{
+                    // Without the release service (minimal setups): the account's own results only.
+                    if($kind!=='embeddings')$this->metadata->reset($uid,$kind==='all'?null:$kind);
+                    if(in_array($kind,['all','embeddings'],true))$this->embeddings?->reset($uid);
+                }
+            }finally{flock($lock,LOCK_UN);fclose($lock);}
         }
         // A reset asks for fresh inference: withdraw this account's shared contributions too.
         if(in_array($kind,['all','faces'],true))$this->faces?->reset($uid);

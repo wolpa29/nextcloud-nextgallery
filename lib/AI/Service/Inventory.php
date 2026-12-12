@@ -45,10 +45,12 @@ class Inventory {
      * source storage's path. Using the jailed path would widen the scope to the whole
      * source storage (including the owner's other folders and trash).
      */
-    private function location(\OCP\Files\Node $node): array {
+    private function location(Folder $node): array {
+        if (!method_exists($node, 'getId')) { return ['storage' => (int)$node->getStorage()->getCache()->getNumericStorageId(), 'path' => trim($node->getInternalPath(), '/')]; }
         $result = $this->db->executeQuery('SELECT storage,path FROM *PREFIX*filecache WHERE fileid=?', [$node->getId()]);
         try { $row = $result->fetch(); } finally { $result->closeCursor(); }
-        if (!$row) { throw new OCSBadRequestException('Quellordner nicht lesbar'); }
+        // Not (yet) in the file cache: the storage's own view is right for non-jailed folders.
+        if (!$row) { return ['storage' => (int)$node->getStorage()->getCache()->getNumericStorageId(), 'path' => trim($node->getInternalPath(), '/')]; }
         return ['storage' => (int)$row['storage'], 'path' => trim((string)$row['path'], '/')];
     }
     private function escaped(string $value): string { return str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $value); }

@@ -18,7 +18,7 @@ class SharedDB implements \OCP\IDBConnection {
  public \PDO $pdo;
  public function __construct(){
   $this->pdo=new \PDO('sqlite::memory:');$this->pdo->setAttribute(\PDO::ATTR_ERRMODE,\PDO::ERRMODE_EXCEPTION);
-  $this->pdo->exec('CREATE TABLE nextgallery_ai_shared(id INTEGER PRIMARY KEY,sha256 TEXT,kind TEXT,revision TEXT,user_id TEXT,result TEXT,model TEXT,created_at INTEGER,UNIQUE(sha256,kind,revision))');
+  $this->pdo->exec('CREATE TABLE nextgallery_ai_release(id INTEGER PRIMARY KEY,file_id INTEGER,stage TEXT,user_id TEXT,created_at INTEGER)');$this->pdo->exec('CREATE TABLE nextgallery_ai_shared(id INTEGER PRIMARY KEY,sha256 TEXT,kind TEXT,revision TEXT,user_id TEXT,result TEXT,model TEXT,created_at INTEGER,UNIQUE(sha256,kind,revision))');
   $this->pdo->exec('CREATE TABLE nextgallery_ai_vectors(id INTEGER PRIMARY KEY,user_id TEXT,file_id INTEGER,etag TEXT,space TEXT,frame INTEGER,sample_seconds REAL,dimensions INTEGER,vector_data TEXT,updated_at INTEGER,UNIQUE(user_id,file_id,space,frame))');
  }
  public function executeStatement($sql,$args=[]){$q=$this->pdo->prepare(str_replace('*PREFIX*','',$sql));$q->execute($args);return $q->rowCount();}
