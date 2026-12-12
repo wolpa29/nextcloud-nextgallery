@@ -26,6 +26,18 @@ class SearchIndexChanges {
   if(!is_dir($dir)&&!mkdir($dir,0700)&&!is_dir($dir))throw new \RuntimeException('Search markers unavailable');
   $this->write($dir.'/'.max(1,$id),bin2hex(random_bytes(16)));
  });}
+ /**
+  * A result stored once per file version is used by every account that can read the file:
+  * mark it for every existing account index. An index that cannot see the file only drops
+  * it again; accounts without an index pick it up when it is first built.
+  */
+ public function sharedFile(int $id):void {$this->mark(function()use($id){
+  foreach(glob($this->directory().'/*/manifest.json')?:[] as $manifest){
+   if(is_link($manifest)||is_link(dirname($manifest)))continue;
+   $uid=(json_decode((string)file_get_contents($manifest),true)??[])['uid']??null;
+   if(is_string($uid)&&basename(dirname($manifest))===hash('sha256',$uid))$this->file($uid,$id);
+  }
+ });}
  public function account(string $uid):void {$this->mark(fn()=>$this->write($this->directory($uid).'/revision',bin2hex(random_bytes(16))));}
  public function catalog():void {$this->mark(fn()=>$this->write($this->directory().'/revision',bin2hex(random_bytes(16))));}
  public function revision(string $uid):string {

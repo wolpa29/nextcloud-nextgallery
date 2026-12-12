@@ -1,5 +1,26 @@
 # Version history
 
+## 0.4.51 — 2026-12-12
+
+- Results belong to the file, not to the account that produced them. Resetting deletes a result right away only where no other account can open the file. For a file other accounts can also open, the reset is recorded and the result is deleted once every account with access has reset it; until then it stays usable for everyone. A new result of the file clears earlier requests. Deleting an account keeps results of files other accounts can open. Who can open a file comes from Nextcloud's mount cache (home, shares, group folders, external storages).
+- Adopting another account's People sorting no longer waits for the gallery index: it covers every shared photo the account can open in the gallery's folders right away; photos appear in People as soon as they are indexed. The list of shared sortings uses the same check.
+
+
+## 0.4.50 — 2026-12-12
+
+- Store AI results once per file version. Descriptions, OCR, speech transcripts and image vectors of a file are kept once, under the account that produced them, and used by every account that can read the file (shares, group folders, external storages): in search, the Android app, file details, processing counts and the workers' inventories. Nothing is copied between accounts and no file is downloaded or analysed twice. Each account's own result for the current version is preferred.
+- Replace the copy-based adoption of 0.4.49 (`occ nextgallery:ai-adopt-shared` and its background jobs). The upgrade removes the copies it made, and other duplicates of the same file version, keeping the first producer, and rebuilds the search indexes.
+- Run the gallery and search index job outside the server's maintenance window. As a time-insensitive job it only ran at night where a maintenance window is configured, so new accounts, new photos and new results were not browsable or searchable until the next night, and People sorting could only be adopted for already indexed photos.
+- The processing page shows how many files of the selection are ready, whoever produced the results; deleting still removes only the account's own results.
+
+
+## 0.4.49 — 2026-12-12
+
+- Descriptions, OCR and image vectors that another account already published for the very same Nextcloud file were copied into the account on the server (superseded in 0.4.50).
+- Fix the AI folder selection for shared and group folders: the scope used the folder's path inside the mount instead of its real location, so a selected share also listed the owner's other folders and trash in the processing inventory (file access itself was always checked and refused). Exclusions inside shared folders now apply as well.
+- A selected folder, including `/`, now also covers shares, group folders and external storages mounted below it, as the account sees them in Files. Exclusions apply there too. Before, `/` covered only the account's own storage, so a mounted family folder had to be selected separately.
+
+
 ## 0.4.48 — 2026-11-18
 
 - Add German and English App Store descriptions, screenshots of the server gallery, and links to the Android app and documentation.

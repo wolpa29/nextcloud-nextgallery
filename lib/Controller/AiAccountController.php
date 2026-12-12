@@ -24,7 +24,25 @@ class AiAccountController extends Controller {
             'search_index'=>$this->searchIndex?->status($uid),
             'metadata_count'=>$counts['metadata'],'description_count'=>$counts['descriptions'],'ocr_count'=>$counts['ocr'],'audio_count'=>$counts['audio']??0,'embedding_count'=>$embeddingTotal,
             'embedding_current_count'=>is_string($space)&&preg_match('/^[a-f0-9]{64}$/D',$space)?$this->embeddings->count($uid,$space):null,
+            'available'=>$this->available($uid,is_string($space)&&preg_match('/^[a-f0-9]{64}$/D',$space)?$space:null),
             'schedule'=>['enabled'=>$config['enabled'],'time'=>$config['schedule_time'],'timezone'=>$config['timezone']]]);
+    }
+    /**
+     * Ready files in the account's selection, whichever account produced the results (they
+     * are stored once per file version). The *_count fields stay this account's own results,
+     * which is what deleting removes. Cached briefly: the page polls this endpoint.
+     */
+    private function available(string $uid,?string $space):?array {
+        $cache=null;
+        try{$cache=\OCP\Server::get(\OCP\ICacheFactory::class)->createLocal('nextgallery-available');$hit=$cache->get(hash('sha256',$uid.'|'.$space));if(is_array($hit))return $hit;}catch(\Throwable){}
+        try{
+            $items=\OCP\Server::get(\OCA\Nextgallery\AI\Service\Inventory::class)->forUser($uid)->snapshot();
+            $value=['files'=>count($items),'descriptions'=>0,'ocr'=>0,'audio'=>0,'embeddings'=>0];
+            foreach($items as $item){foreach(['analyzed_etag'=>'descriptions','ocr_etag'=>'ocr','audio_etag'=>'audio'] as $field=>$key)if(($item[$field]??null)===$item['etag'])$value[$key]++;}
+            $value['embeddings']=count($this->embeddings->processingStatuses($uid,array_column($items,'file_id'),$space));
+        }catch(\Throwable){return null;}
+        try{$cache?->set(hash('sha256',$uid.'|'.$space),$value,60);}catch(\Throwable){}
+        return $value;
     }
     /** Only personal selection and schedule are writable; model options remain admin-only. */
     #[NoAdminRequired]
@@ -111,15 +129,16 @@ class AiAccountController extends Controller {
             }catch(\OCP\AppFramework\OCS\OCSBadRequestException|\OCP\AppFramework\OCS\OCSNotFoundException $e){
                 return new DataResponse(['error'=>$e->getMessage()],400);
             }
-            $deleted=0;
-            if(in_array($kind,['all','descriptions','ocr','audio'],true)){
+            $deleted=0;$kept=0;
+            // Results belong to the file: shared files keep them until every account with access asked.
+            $stages=\OCA\Nextgallery\AI\Service\ResultRelease::stages($kind);
+            if($stages){
                 $lock=fopen($state->directory().'/publication.lock','c');if(!$lock||!flock($lock,LOCK_EX))throw new \RuntimeException('Publication gate unavailable');
-                try{$deleted+=$this->metadata->resetFiles($uid,$fileIds,$kind==='all'?null:$kind);}finally{flock($lock,LOCK_UN);fclose($lock);}
+                try{$released=\OCP\Server::get(\OCA\Nextgallery\AI\Service\ResultRelease::class)->release($uid,$fileIds,$stages);$deleted+=$released['deleted'];$kept+=$released['kept'];}finally{flock($lock,LOCK_UN);fclose($lock);}
             }
-            if(in_array($kind,['all','embeddings'],true))$deleted+=$this->embeddings->resetFiles($uid,$fileIds);
             if(in_array($kind,['all','faces'],true))$deleted+=$this->faces?->resetFiles($uid,$fileIds)??0;
             $state->forgetFiles($fileIds,$kind);$userLibrary->invalidate();
-            return new DataResponse(['requested'=>true,'scoped'=>true,'deleted'=>$deleted]);
+            return new DataResponse(['requested'=>true,'scoped'=>true,'deleted'=>$deleted,'kept'=>$kept]);
         }
         if($kind!=='all')$state=$state->forPipeline($kind);$status=$state->status();
         if(!$status['online']||!empty($status['control']['requested'])||!empty($status['control']['reset_requested'])||$status['state']==='running')return new DataResponse(['error'=>'Bitte zuerst pausieren und das Ende der aktuellen Datei abwarten.'],409);

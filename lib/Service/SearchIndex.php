@@ -8,7 +8,7 @@ use Symfony\Component\Process\Process;
 
 /** Per-account SQLite index. Original metadata/vectors remain in the canonical database. */
 class SearchIndex {
- public function __construct(private IConfig $config,private IDBConnection $db,private IRootFolder $root,private IFilesMetadataManager $metadata,private SearchIndexChanges $changes) {}
+ public function __construct(private IConfig $config,private IDBConnection $db,private IRootFolder $root,private IFilesMetadataManager $metadata,private SearchIndexChanges $changes,private ?\OCA\Nextgallery\AI\Service\Metadata $results=null) {}
  public function changes(): SearchIndexChanges { return $this->changes; }
  private function python():string {
   $configured=$this->config->getSystemValueString('nextgallery_search_python','');
@@ -42,20 +42,23 @@ class SearchIndex {
  private function batch(string $uid,$home,array $files,bool $vectors=true):\Generator {
   $docs=[];$ids=[];
   foreach($files as $file){$id=$file->getId();$ids[]=$id;$docs[$id]=['type'=>'document','file_id'=>$id,'path'=>'/'.ltrim($home->getRelativePath($file->getPath()),'/'),'name'=>$file->getName(),'kind'=>str_starts_with($file->getMimeType(),'image/')?'image':'video','etag'=>$file->getEtag(),'mtime'=>$file->getMTime(),'size'=>$file->getSize(),'metadata'=>($this->metadata($file)?:new \stdClass()),'description'=>'','tags'=>'','objects'=>'','ocr'=>'','audio'=>''];}
-  $q=$this->db->getQueryBuilder();$q->select('file_id','etag','description','tags_text','objects_text','ocr_text','metadata_json','updated_at')->from('nextgallery_ai_meta')->where($q->expr()->eq('user_id',$q->createNamedParameter($uid)))->andWhere($q->expr()->in('file_id',$q->createNamedParameter($ids,\OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT_ARRAY)));
-  $r=$q->executeQuery();$etags=[];
-  try{while($row=$r->fetch()){$id=(int)$row['file_id'];$doc=$docs[$id]??null;if(!$doc)continue;
+  // Results are stored once per file version; every account that can read the file uses
+  // them. Documents here are this account's readable files only.
+  $etags=[];
+  foreach(($this->results??\OCP\Server::get(\OCA\Nextgallery\AI\Service\Metadata::class))->current($uid,$ids) as $id=>$row){$doc=$docs[$id]??null;if(!$doc||!hash_equals($doc['etag'],(string)$row['etag']))continue;
    $analysis=json_decode($row['metadata_json'],true,64,JSON_THROW_ON_ERROR)['analysis']??[];$stages=$analysis['stage_etags']??[];
    if(hash_equals($doc['etag'],$stages['descriptions']??$row['etag']))foreach(['description'=>'description','tags_text'=>'tags','objects_text'=>'objects'] as $field=>$target)$doc[$target]=$row[$field];
    if(hash_equals($doc['etag'],$stages['ocr']??$row['etag']))$doc['ocr']=$row['ocr_text'];
    if(!empty($analysis['completed_stages']['audio'])&&hash_equals($doc['etag'],$stages['audio']??''))$doc['audio']=$analysis['audio']['text']??'';
    $doc['ai_etag']=$row['etag'];$doc['ai_updated_at']=(int)$row['updated_at'];$etags[$id]=$doc['etag'];
    yield json_encode($doc,JSON_THROW_ON_ERROR|JSON_INVALID_UTF8_SUBSTITUTE)."\n";unset($docs[$id]);
-  }}finally{$r->closeCursor();}
+  }
   foreach($docs as $id=>$doc){$etags[$id]=$doc['etag'];yield json_encode($doc,JSON_THROW_ON_ERROR|JSON_INVALID_UTF8_SUBSTITUTE)."\n";}unset($docs);
   if(!$vectors)return;
-  $q=$this->db->getQueryBuilder();$q->select('file_id','etag','frame','space','dimensions','vector_data')->from('nextgallery_ai_vectors')->where($q->expr()->eq('user_id',$q->createNamedParameter($uid)))->andWhere($q->expr()->in('file_id',$q->createNamedParameter($ids,\OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT_ARRAY)));
-  $r=$q->executeQuery();try{while($row=$r->fetch()){if(!hash_equals($etags[(int)$row['file_id']],$row['etag']))continue;foreach(['file_id','frame','dimensions'] as $key)$row[$key]=(int)$row[$key];yield json_encode(['type'=>'vector']+$row,JSON_THROW_ON_ERROR)."\n";}}finally{$r->closeCursor();}
+  // Vectors of the current version from any account: one producer per file and space, own first.
+  $q=$this->db->getQueryBuilder();$q->select('user_id','file_id','etag','frame','space','dimensions','vector_data')->from('nextgallery_ai_vectors')->where($q->expr()->in('file_id',$q->createNamedParameter($ids,\OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT_ARRAY)))
+    ->orderBy($q->createFunction('CASE WHEN user_id='.$q->createNamedParameter($uid).' THEN 0 ELSE 1 END'))->addOrderBy('user_id')->addOrderBy('frame');
+  $r=$q->executeQuery();$producer=[];try{while($row=$r->fetch()){if(!hash_equals($etags[(int)$row['file_id']],$row['etag']))continue;$key=$row['file_id'].'|'.$row['space'];$producer[$key]??=$row['user_id'];if($producer[$key]!==$row['user_id'])continue;unset($row['user_id']);foreach(['file_id','frame','dimensions'] as $field)$row[$field]=(int)$row[$field];yield json_encode(['type'=>'vector']+$row,JSON_THROW_ON_ERROR)."\n";}}finally{$r->closeCursor();}
  }
  private function fingerprint(string $uid):string {
   $parts=[$this->changes->revision($uid)];

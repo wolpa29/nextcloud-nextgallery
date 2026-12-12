@@ -6,14 +6,15 @@ use OCP\AppFramework\OCS\OCSBadRequestException;
 class Embeddings {
  public function accounts():array {$q=$this->db->getQueryBuilder();$q->select('user_id')->from('nextgallery_ai_vectors')->groupBy('user_id');$result=$q->executeQuery();try{return array_column($result->fetchAll(),'user_id');}finally{$result->closeCursor();}}
  public function statuses(string $uid,array $ids):array {
-  if(!$ids)return [];$q=$this->db->getQueryBuilder();$q->select('v.file_id','v.etag')->from('nextgallery_ai_vectors','v')->innerJoin('v','filecache','f','f.fileid=v.file_id AND f.etag=v.etag')->where($q->expr()->eq('v.user_id',$q->createNamedParameter($uid)))->andWhere($q->expr()->in('v.file_id',$q->createNamedParameter($ids,\OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT_ARRAY)));
+  // Vectors are stored once per file version; any account's current ones count.
+  if(!$ids)return [];$q=$this->db->getQueryBuilder();$q->selectDistinct(['v.file_id','v.etag'])->from('nextgallery_ai_vectors','v')->innerJoin('v','filecache','f','f.fileid=v.file_id AND f.etag=v.etag')->where($q->expr()->in('v.file_id',$q->createNamedParameter($ids,\OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT_ARRAY)));
   $rows=$q->executeQuery();$result=[];try{while($row=$rows->fetch())$result[(int)$row['file_id']]=$row['etag'];}finally{$rows->closeCursor();}return $result;
  }
- /** Current published vectors, grouped by file; stale etags and other users are excluded. */
+ /** Current published vectors of any account, grouped by file; callers pass readable file IDs only. */
  public function processingStatuses(string $uid,array $ids,?string $space=null):array {
   $result=[];
   foreach(array_chunk($ids,500) as $chunk){
-   $q=$this->db->getQueryBuilder();$q->selectDistinct('v.file_id')->from('nextgallery_ai_vectors','v')->innerJoin('v','filecache','f','f.fileid=v.file_id AND f.etag=v.etag')->where($q->expr()->eq('v.user_id',$q->createNamedParameter($uid)))->andWhere($q->expr()->in('v.file_id',$q->createNamedParameter($chunk,\OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT_ARRAY)));
+   $q=$this->db->getQueryBuilder();$q->selectDistinct('v.file_id')->from('nextgallery_ai_vectors','v')->innerJoin('v','filecache','f','f.fileid=v.file_id AND f.etag=v.etag')->where($q->expr()->in('v.file_id',$q->createNamedParameter($chunk,\OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT_ARRAY)));
    if($space!==null)$q->andWhere($q->expr()->eq('v.space',$q->createNamedParameter($space)));
    $rows=$q->executeQuery();try{while($row=$rows->fetch())$result[(int)$row['file_id']]=true;}finally{$rows->closeCursor();}
   }
@@ -46,9 +47,10 @@ class Embeddings {
    // Replace a file's old spaces only inside the successful publish transaction.
    $this->db->executeStatement('DELETE FROM *PREFIX*nextgallery_ai_vectors WHERE user_id=? AND file_id=?',[$uid,$fileId]);
    foreach($values as $row)$this->db->executeStatement('INSERT INTO *PREFIX*nextgallery_ai_vectors ('.implode(',',array_keys($row)).') VALUES ('.implode(',',array_fill(0,count($row),'?')).')',array_values($row));
+   $this->db->executeStatement('DELETE FROM *PREFIX*nextgallery_ai_release WHERE file_id=? AND stage=?',[$fileId,'embeddings']);
    $this->db->commit();
   }catch(\Throwable $e){$this->db->rollBack();throw $e;}
-  $this->searchChanges?->file($uid,$fileId);
+  $this->searchChanges?->sharedFile($fileId);
  }
  /** Vectors another account published for this very file version, in the same space. */
  public function sameFile(int $fileId,string $etag,string $space,string $exceptUid):?array {
@@ -63,11 +65,11 @@ class Embeddings {
   }
   return $frames?:null;
  }
- public function reset(string $uid):void {$this->db->executeStatement('DELETE FROM *PREFIX*nextgallery_ai_vectors WHERE user_id=?',[$uid]);$this->searchChanges?->account($uid);}
+ public function reset(string $uid):void {$this->db->executeStatement('DELETE FROM *PREFIX*nextgallery_ai_vectors WHERE user_id=?',[$uid]);$this->searchChanges?->catalog();}
  public function resetFiles(string $uid,array $fileIds):int {
   $ids=array_values(array_unique(array_filter(array_map('intval',$fileIds),fn($id)=>$id>0)));if(!$ids)return 0;$affected=0;
   foreach(array_chunk($ids,500) as $chunk){$marks=implode(',',array_fill(0,count($chunk),'?'));$affected+=(int)$this->db->executeStatement('DELETE FROM *PREFIX*nextgallery_ai_vectors WHERE user_id=? AND file_id IN ('.$marks.')',array_merge([$uid],$chunk));}
-  if($affected>0)$this->searchChanges?->account($uid);return $affected;
+  if($affected>0)$this->searchChanges?->catalog();return $affected;
  }
  public function resetAll():void {$this->db->executeStatement('DELETE FROM *PREFIX*nextgallery_ai_vectors');$this->searchChanges?->catalog();}
  public function spaces():array {
