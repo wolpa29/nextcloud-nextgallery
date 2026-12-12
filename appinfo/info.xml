@@ -17,7 +17,7 @@ Die Galerie funktioniert ohne KI. Wenn du die optionalen Funktionen einrichtest,
 Installiere **NextGallery Server** unter **Apps** in deiner Nextcloud. Öffne die Galerie und wähle deine Ordner aus.
 
 **Auch auf Android.** Mit [NextGallery auf Google Play](https://play.google.com/store/apps/details?id=at.wolpa.chronik) kannst du deine Nextcloud-Fotos und -Videos auch auf dem Handy ansehen.]]></description>
- <version>0.4.48</version><licence>AGPL-3.0-or-later</licence><author>Paul Wolfmajer</author><namespace>Nextgallery</namespace>
+ <version>0.4.51</version><licence>AGPL-3.0-or-later</licence><author>Paul Wolfmajer</author><namespace>Nextgallery</namespace>
  <documentation>
   <user>https://github.com/wolpa29/nextcloud-nextgallery#quick-tour</user>
   <admin>https://github.com/wolpa29/nextcloud-nextgallery/blob/main/docs/ADMINISTRATION.md</admin>
@@ -29,7 +29,7 @@ Installiere **NextGallery Server** unter **Apps** in deiner Nextcloud. Öffne di
  <screenshot>https://raw.githubusercontent.com/wolpa29/nextcloud-nextgallery/v0.4.47/docs/images/readme/web-viewer.webp</screenshot>
  <dependencies><php min-version="8.2"/><nextcloud min-version="32" max-version="35"/></dependencies>
  <background-jobs><job>OCA\Nextgallery\BackgroundJob\IndexJob</job><job>OCA\Nextgallery\BackgroundJob\FaceCleanupJob</job></background-jobs>
- <repair-steps><install><step>OCA\Nextgallery\Migration\AdoptLegacyState</step></install></repair-steps>
+ <repair-steps><install><step>OCA\Nextgallery\Migration\AdoptLegacyState</step></install><post-migration><step>OCA\Nextgallery\Migration\StoreResultsOnce</step></post-migration></repair-steps>
  <commands><command>OCA\Nextgallery\Command\AiSetup</command><command>OCA\Nextgallery\Command\Index</command></commands>
  <settings><admin>OCA\Nextgallery\Settings\AiAdmin</admin><admin-section>OCA\Nextgallery\Settings\AiSection</admin-section></settings>
  <navigations><navigation><name>NextGallery Server</name><route>nextgallery.page.index</route><order>8</order></navigation></navigations>

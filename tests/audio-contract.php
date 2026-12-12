@@ -67,6 +67,8 @@ namespace OCA\Nextgallery\Service {
         public array $files = [];
         public function account(string $uid): void { $this->accounts[$uid] = true; }
         public function file(string $uid, int $id): void { $this->files[$uid][] = $id; }
+        public function sharedFile(int $id): void { $this->files['*'][] = $id; }
+        public function catalog(): void { $this->accounts['*'] = true; }
     }
 }
 
@@ -95,6 +97,10 @@ namespace {
             $this->pdo = new \PDO('sqlite::memory:');
             $this->pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
             $this->pdo->exec('CREATE TABLE nextgallery_ai_meta(id INTEGER PRIMARY KEY,user_id TEXT,file_id INTEGER,etag TEXT,sha256 TEXT,revision TEXT,type TEXT,description TEXT,ocr_text TEXT,tags_text TEXT,objects_text TEXT,metadata_json TEXT,updated_at INTEGER,UNIQUE(user_id,file_id))');
+            // Reset requests of accounts that share a file (cleared on each stage publication).
+            // Shared result reads join the file cache; empty here, so reads fall back to the account's own rows.
+            $this->pdo->exec('CREATE TABLE filecache(fileid INTEGER PRIMARY KEY,storage INTEGER,path TEXT,etag TEXT)');
+            $this->pdo->exec('CREATE TABLE nextgallery_ai_release(id INTEGER PRIMARY KEY,file_id INTEGER,stage TEXT,user_id TEXT,created_at INTEGER)');
         }
         public function executeStatement($sql, $args = []) {
             $q = $this->pdo->prepare(str_replace('*PREFIX*', '', $sql));
@@ -291,7 +297,8 @@ namespace {
         // Calling reset with kind='audio' must NOT call shared->forget('audio') and must not throw!
         $resetResp = $workerController->reset('audio');
         checkAudio($resetResp->getStatus() === 200, 'Worker reset audio returned HTTP 200');
-        checkAudio($resetResp->getData() === ['reset' => true], 'Worker reset audio returned reset: true');
+        // The response also reports deleted/kept counts of results that belong to shared files.
+        checkAudio(($resetResp->getData()['reset'] ?? false) === true, 'Worker reset audio returned reset: true');
 
         // Calling reset with kind='faces' must NOT call shared->forget('faces')
         $resetFacesResp = $workerController->reset('faces');

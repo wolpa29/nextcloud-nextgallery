@@ -84,11 +84,12 @@ class Metadata {
             $values=['user_id'=>$uid]+$data;
             try{$this->db->executeStatement('INSERT INTO *PREFIX*nextgallery_ai_meta ('.implode(',',array_keys($values)).') VALUES ('.implode(',',array_fill(0,count($values),'?')).')',array_values($values));}
             catch(\Throwable $error){if(!$this->get($uid,(int)$data['file_id']))throw $error;}
-            $this->searchChanges?->file($uid,(int)$data['file_id']);return;
+            $this->searchChanges?->sharedFile((int)$data['file_id']);return;
         }
         // Caller holds the per-account publication gate. Inference stays independent.
         $previous=$this->getStored($uid,(int)$data['file_id']);$completed=$previous?self::stages($previous):[];
         if(isset($completed[$stage]))return; // Only explicit stage deletion allows replacement.
+        $this->db->executeStatement('DELETE FROM *PREFIX*nextgallery_ai_release WHERE file_id=? AND stage=?',[(int)$data['file_id'],$stage]);
         $incoming=json_decode($data['metadata_json'],true);$old=$previous?json_decode($previous['metadata_json'],true):[];
         $analysis=$old['analysis']??[];$new=$incoming['analysis'];$key=$stage==='descriptions'?'vision':($stage==='ocr'?'ocr':'audio');
         $analysis[$key]=$new[$key];
@@ -101,7 +102,7 @@ class Metadata {
         $merged=self::validate((int)$data['file_id'],$data['etag'],$data['sha256'],$data['revision'],$analysis,array_replace($old['source_exif']??[],$incoming['source_exif']??[]),$stage);
         if(!$previous){$this->upsert($uid,$merged);return;}
         $fields=array_keys($merged);$this->db->executeStatement('UPDATE *PREFIX*nextgallery_ai_meta SET '.implode(',',array_map(fn($key)=>$key.'=?',$fields)).' WHERE user_id=? AND file_id=?',array_merge(array_values($merged),[$uid,(int)$data['file_id']]));
-        $this->searchChanges?->file($uid,(int)$data['file_id']);
+        $this->searchChanges?->sharedFile((int)$data['file_id']);
     }
     public function count(string $uid,?string $stage=null): int {
         if($stage!==null)return $this->counts($uid)[$stage]??0;
@@ -129,7 +130,8 @@ class Metadata {
         $this->db->executeStatement('UPDATE *PREFIX*nextgallery_ai_meta SET description=LOWER(description),ocr_text=LOWER(ocr_text),tags_text=LOWER(tags_text),objects_text=LOWER(objects_text)',[]);
     }
     public function reset(string $uid,?string $stage=null): void {
-        $this->searchChanges?->account($uid);
+        // Other accounts read these results too.
+        $this->searchChanges?->catalog();
         if($stage!==null){
             foreach($this->storedRows($uid,'etag,sha256,revision,metadata_json') as $row){$completed=self::stages($row);if(!isset($completed[$stage]))continue;unset($completed[$stage]);if(!$completed){$this->db->executeStatement('DELETE FROM *PREFIX*nextgallery_ai_meta WHERE user_id=? AND file_id=?',[$uid,(int)$row['file_id']]);continue;}
                 $wire=json_decode($row['metadata_json'],true);$analysis=$wire['analysis'];unset($analysis[$stage==='descriptions'?'vision':($stage==='ocr'?'ocr':'audio')],$analysis['stage_provenance'][$stage],$analysis['stage_sources'][$stage]);
@@ -163,14 +165,62 @@ class Metadata {
                 $this->db->executeStatement('UPDATE *PREFIX*nextgallery_ai_meta SET '.implode(',',array_map(fn($key)=>$key.'=?',array_keys($data))).' WHERE user_id=? AND file_id=?',array_merge(array_values($data),[$uid,(int)$row['file_id']]));
             }
         }
-        if($affected>0)$this->searchChanges?->account($uid);
+        if($affected>0)$this->searchChanges?->catalog();
         return $affected;
+    }
+    /**
+     * Results are stored once per file version, under the account that produced them. Every
+     * account that can read the file uses them: per stage the account's own result for the
+     * current version first, otherwise the newest one any account published for it.
+     * Callers pass only file IDs this account can read. Returns one row per file in the
+     * stored row shape (merged across stages), keyed by file ID.
+     */
+    public function current(string $uid,array $ids):array {
+        $ids=array_values(array_unique(array_filter(array_map('intval',$ids),fn($id)=>$id>0)));$result=[];
+        foreach(array_chunk($ids,50) as $chunk){
+            $r=$this->db->executeQuery('SELECT a.user_id,a.file_id,a.etag,a.sha256,a.revision,a.description,a.tags_text,a.objects_text,a.ocr_text,a.metadata_json,a.updated_at,f.etag AS current_etag FROM *PREFIX*nextgallery_ai_meta a INNER JOIN *PREFIX*filecache f ON f.fileid=a.file_id WHERE a.file_id IN ('.implode(',',array_fill(0,count($chunk),'?')).') ORDER BY CASE WHEN a.user_id=? THEN 0 ELSE 1 END,a.updated_at DESC,a.id DESC',array_merge($chunk,[$uid]));
+            $rows=[];
+            try{while($row=$r->fetch())$rows[(int)$row['file_id']][]=$row;}finally{$r->closeCursor();}
+            foreach($rows as $fileId=>$candidates){$merged=self::merge($candidates);if($merged!==null)$result[$fileId]=$merged;}
+        }
+        return $result;
+    }
+    /** Per stage the first candidate covering the current version; null without any. */
+    private static function merge(array $candidates):?array {
+        $chosen=[];$current=(string)$candidates[0]['current_etag'];
+        foreach($candidates as $index=>$row)foreach(self::stages($row) as $stage=>$etag)if(!isset($chosen[$stage])&&hash_equals($current,(string)$etag))$chosen[$stage]=$index;
+        if(!$chosen)return null;
+        $primary=$candidates[reset($chosen)];
+        $out=['file_id'=>(int)$primary['file_id'],'etag'=>$current,'sha256'=>$primary['sha256'],'revision'=>$primary['revision'],'updated_at'=>0,'producer'=>$primary['user_id']];
+        $wire=json_decode((string)$primary['metadata_json'],true)??[];$analysis=$wire['analysis']??[];
+        if(count(array_unique($chosen))>1||array_diff_key(self::stages($primary),$chosen)){
+            foreach(['descriptions'=>'vision','ocr'=>'ocr','audio'=>'audio'] as $stage=>$key){
+                unset($analysis[$key],$analysis['stage_provenance'][$stage],$analysis['stage_sources'][$stage]);
+                if(!isset($chosen[$stage]))continue;
+                $source=json_decode((string)$candidates[$chosen[$stage]]['metadata_json'],true)['analysis']??[];
+                if(isset($source[$key]))$analysis[$key]=$source[$key];
+                if(isset($source['stage_provenance'][$stage]))$analysis['stage_provenance'][$stage]=$source['stage_provenance'][$stage];
+                if(isset($source['stage_sources'][$stage]))$analysis['stage_sources'][$stage]=$source['stage_sources'][$stage];
+            }
+            $analysis['vision']??=['type'=>'unklar','description'=>'','tags'=>[],'objects'=>[],'uncertain_details'=>[]];
+            $analysis['ocr']??=['text'=>''];
+            $analysis['completed_stages']=array_fill_keys(array_keys($chosen),true);
+            $analysis['stage_etags']=array_fill_keys(array_keys($chosen),$current);
+            $wire['analysis']=$analysis;
+        }
+        $out['metadata_json']=json_encode($wire,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);
+        $desc=isset($chosen['descriptions'])?$candidates[$chosen['descriptions']]:null;$ocr=isset($chosen['ocr'])?$candidates[$chosen['ocr']]:null;
+        $out['description']=$desc['description']??'';$out['tags_text']=$desc['tags_text']??'';$out['objects_text']=$desc['objects_text']??'';$out['ocr_text']=$ocr['ocr_text']??'';
+        foreach(array_unique($chosen) as $index)$out['updated_at']=max($out['updated_at'],(int)$candidates[$index]['updated_at']);
+        return $out;
     }
     private function getStored(string $uid,int $fileId):?array {
         $result=$this->db->executeQuery('SELECT etag,sha256,revision,metadata_json,updated_at FROM *PREFIX*nextgallery_ai_meta WHERE user_id=? AND file_id=?',[$uid,$fileId]);
         try { $row=$result->fetch(); return $row ?: null; } finally { $result->closeCursor(); }
     }
     public function get(string $uid,int $fileId):?array {
+        $row=$this->current($uid,[$fileId])[$fileId]??null;
+        if($row!==null)return ['etag'=>$row['etag'],'metadata_json'=>$row['metadata_json'],'updated_at'=>$row['updated_at']];
         $row=$this->getStored($uid,$fileId);
         if($row!==null)unset($row['sha256'],$row['revision']);
         return $row;
@@ -179,7 +229,10 @@ class Metadata {
         if (!$ids) { return []; }
         $result=$this->db->executeQuery('SELECT file_id,etag,updated_at,metadata_json FROM *PREFIX*nextgallery_ai_meta WHERE user_id=? AND file_id IN ('.implode(',',array_fill(0,count($ids),'?')).')',array_merge([$uid],$ids));
         try { $rows=$result->fetchAll(); } finally { $result->closeCursor(); }
-        $indexed=[]; foreach($rows as $row) { $row['stages']=self::stages($row);unset($row['metadata_json']);$indexed[(int)$row['file_id']]=$row; } return $indexed;
+        $indexed=[]; foreach($rows as $row) { $row['stages']=self::stages($row);unset($row['metadata_json']);$indexed[(int)$row['file_id']]=$row; }
+        // The current version's results of any account replace an own outdated row.
+        foreach($this->current($uid,$ids) as $id=>$row)$indexed[$id]=['file_id'=>$id,'etag'=>$row['etag'],'updated_at'=>$row['updated_at'],'stages'=>self::stages($row)];
+        return $indexed;
     }
     public function search(string $uid, string $term, int $cursor, int $limit): array {
         preg_match_all('/[\p{L}\p{N}_]+/u', $term, $matches);

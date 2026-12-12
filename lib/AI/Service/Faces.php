@@ -172,6 +172,25 @@ class Faces {
         return array_values(array_unique($uids));
     }
 
+    /**
+     * Files this account can open right now (shares, group folders, external storages),
+     * inside the gallery roots. Uses Nextcloud's mount cache, so it does not depend on how far
+     * the account's gallery index has progressed. Callers compare the current ETag.
+     * @param array<int,mixed> $etags file IDs as keys
+     * @return array<int,string> file ID => current ETag
+     */
+    private function readableInRoots(string $uid, array $etags, array $roots): array {
+        $access = \OCP\Server::get(\OCA\Nextgallery\AI\Service\FileAccess::class);
+        $readable = [];
+        foreach (array_chunk(array_keys($etags), 500) as $chunk) {
+            foreach ($access->readers($chunk) as $id => $entry) {
+                $path = $entry['paths'][$uid] ?? null;
+                if ($path !== null && self::inRoots($path, $roots)) $readable[$id] = $entry['etag'];
+            }
+        }
+        return $readable;
+    }
+
     public static function inRoots(string $path, array $roots): bool {
         foreach ($roots as $r) {
             if (str_starts_with($path, rtrim($r, '/') . '/')) {
@@ -2576,22 +2595,6 @@ class Faces {
 
         $galleryRoots = $this->library->settings($uid, $gallery)['roots'] ?? [];
 
-        // Scoped files in the caller's gallery index
-        $mq = $this->db->getQueryBuilder();
-        $mq->select('m.file_id', 'm.etag')
-           ->from('nextgallery_media', 'm')
-           ->where($mq->expr()->eq('m.user_id', $mq->createNamedParameter($uid)));
-        $this->library->scopeQuery($mq, $uid, 'm.path_text', $gallery);
-        $mr = $mq->executeQuery();
-        $myFiles = [];
-        try {
-            while ($row = $mr->fetch()) {
-                $myFiles[(int)$row['file_id']] = (string)$row['etag'];
-            }
-        } finally {
-            $mr->closeCursor();
-        }
-
         // Find other accounts that opted into sharing sorting
         $aq = $this->db->executeQuery(
             'SELECT user_id, updated_at FROM *PREFIX*nextgallery_faces_account WHERE share_sorting = 1 AND user_id != ?',
@@ -2607,8 +2610,7 @@ class Faces {
         }
 
         $available = [];
-        if ($myFiles && $sharingUsers) {
-            $accessCache = [];
+        if ($sharingUsers && $galleryRoots) {
             foreach ($sharingUsers as $otherUid => $updatedAt) {
                 $dq = $this->db->executeQuery(
                     'SELECT d.file_id, d.etag, d.group_id, g.label, g.hidden, g.stranger, g.updated_at AS group_updated
@@ -2622,14 +2624,15 @@ class Faces {
                 $namedGroups = [];
                 $strangerGroups = [];
                 $latestUpdate = $updatedAt;
+                try { $sourceRows = $dq->fetchAll(); } finally { $dq->closeCursor(); }
+                $etags = [];
+                foreach ($sourceRows as $d) $etags[(int)$d['file_id']] = (string)$d['etag'];
+                // Files this account can open in this gallery, whether or not its index has them yet.
+                $readable = $this->readableInRoots($uid, $etags, $galleryRoots);
                 try {
-                    while ($d = $dq->fetch()) {
+                    foreach ($sourceRows as $d) {
                         $fid = (int)$d['file_id'];
-                        $etag = (string)$d['etag'];
-                        if (!isset($myFiles[$fid]) || !hash_equals($myFiles[$fid], $etag)) continue;
-                        $aKey = $fid . '|' . $etag;
-                        $accessCache[$aKey] ??= $this->authorizedFile($uid, $fid, $etag, $galleryRoots) !== null;
-                        if (!$accessCache[$aKey]) continue;
+                        if (!isset($readable[$fid]) || !hash_equals($readable[$fid], (string)$d['etag'])) continue;
 
                         $sharedFiles[$fid] = true;
                         $gid = (string)$d['group_id'];
@@ -2717,20 +2720,12 @@ class Faces {
         }
 
         $galleryRoots = $this->library->settings($uid, $gallery)['roots'] ?? [];
-        $mq = $this->db->getQueryBuilder();
-        $mq->select('m.file_id', 'm.etag')
-           ->from('nextgallery_media', 'm')
-           ->where($mq->expr()->eq('m.user_id', $mq->createNamedParameter($uid)));
-        $this->library->scopeQuery($mq, $uid, 'm.path_text', $gallery);
-        $mr = $mq->executeQuery();
-        $myFiles = [];
-        try {
-            while ($row = $mr->fetch()) {
-                $myFiles[(int)$row['file_id']] = (string)$row['etag'];
-            }
-        } finally {
-            $mr->closeCursor();
-        }
+        // Files of the source this account can open in this gallery now, independent of how far
+        // its gallery index has progressed (they appear in People as soon as they are indexed).
+        $er = $this->db->executeQuery('SELECT DISTINCT file_id, etag FROM *PREFIX*nextgallery_face_detections WHERE user_id = ?', [$sourceUid]);
+        $sourceEtags = [];
+        try { while ($row = $er->fetch()) $sourceEtags[(int)$row['file_id']] = true; } finally { $er->closeCursor(); }
+        $myFiles = $galleryRoots ? $this->readableInRoots($uid, $sourceEtags, $galleryRoots) : [];
         if (!$myFiles) {
             throw new OCSBadRequestException('Keine gemeinsamen Dateien in dieser Galerie gefunden');
         }
@@ -2769,14 +2764,8 @@ class Faces {
             $sdRows->closeCursor();
         }
 
-        // Filter to live-authorized files
-        $authorizedByFile = [];
-        foreach ($sourceByFile as $fid => $dets) {
-            $etag = (string)$dets[0]['etag'];
-            if ($this->authorizedFile($uid, $fid, $etag, $galleryRoots) !== null) {
-                $authorizedByFile[$fid] = $dets;
-            }
-        }
+        // Access was verified above against the mount cache, current version and gallery roots.
+        $authorizedByFile = $sourceByFile;
         if (!$authorizedByFile) {
             throw new OCSBadRequestException('Keine freigegebenen Gesichtsdaten für gemeinsame Dateien gefunden');
         }

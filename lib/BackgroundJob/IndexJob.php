@@ -11,7 +11,10 @@ class IndexJob extends TimedJob {
  public function __construct(ITimeFactory $time,private Library $library,private ?\OCA\Nextgallery\Service\SearchIndex $searchIndex=null,private ?\Psr\Log\LoggerInterface $logger=null,private ?IConfig $config=null,private ?IUserManager $userManager=null) {
   parent::__construct($time);
   $this->setInterval(60);
-  $this->setTimeSensitivity(self::TIME_INSENSITIVE);
+  // Keeps the gallery and search index current within minutes. A time-insensitive job runs
+  // only inside the server's maintenance window (often at night), which left new results
+  // and new accounts unsearchable for most of the day. Each run is bounded to 40 seconds.
+  $this->setTimeSensitivity(self::TIME_SENSITIVE);
  }
 
  private function now():float {

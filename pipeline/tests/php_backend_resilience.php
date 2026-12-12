@@ -55,6 +55,7 @@ namespace OCP\BackgroundJob {
     }
     abstract class TimedJob extends Job {
         const TIME_INSENSITIVE = 0;
+        const TIME_SENSITIVE = 1;
         public function setInterval(int $interval): void {}
         public function setTimeSensitivity(int $sensitivity): void {}
     }

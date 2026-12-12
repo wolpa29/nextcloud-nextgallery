@@ -10,7 +10,7 @@ use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
 use OCP\AppFramework\OCS\OCSException;
 use OCA\Nextgallery\AI\Service\{Settings,Inventory,Metadata,State};
 class AiWorkerController extends Controller {
-    public function __construct(IRequest $request, private Settings $settings, private Inventory $inventory, private Metadata $metadata, private ?State $state = null, private ?\OCA\Nextgallery\AI\Service\Embeddings $embeddings = null, private ?\OCA\Nextgallery\AI\Service\SharedResults $shared = null, private ?\OCA\Nextgallery\AI\Service\Faces $faces = null) { parent::__construct('nextgallery', $request); }
+    public function __construct(IRequest $request, private Settings $settings, private Inventory $inventory, private Metadata $metadata, private ?State $state = null, private ?\OCA\Nextgallery\AI\Service\Embeddings $embeddings = null, private ?\OCA\Nextgallery\AI\Service\SharedResults $shared = null, private ?\OCA\Nextgallery\AI\Service\Faces $faces = null, private ?\OCA\Nextgallery\AI\Service\ResultRelease $release = null) { parent::__construct('nextgallery', $request); }
     private function denied(): ?DataResponse {
         if (!$this->settings->verifyWorker($this->request->getHeader('Authorization'))) { return new DataResponse(['error'=>'Worker authentication required'],401); }
         $uid=$this->request->getHeader('X-Nextgallery-User');
@@ -27,7 +27,12 @@ class AiWorkerController extends Controller {
     #[PublicPage] #[NoCSRFRequired]
     public function config(): DataResponse { if ($denied = $this->denied()) { return $denied; } $response = new DataResponse($this->settings->workerConfig()); $response->addHeader('Cache-Control','no-store'); return $response; }
     #[PublicPage] #[NoCSRFRequired]
-    public function inventory(int $cursor = 0,string $kind='descriptions',string $embedding_space=''): DataResponse { if ($denied = $this->denied()) { return $denied; } return new DataResponse($this->inventory->page($cursor,$kind,$embedding_space)); }
+    public function inventory(int $cursor = 0,string $kind='descriptions',string $embedding_space=''): DataResponse {
+        if ($denied = $this->denied()) { return $denied; }
+        // Another account's results of the same file version already count as done here.
+        $page=$this->inventory->page($cursor,$kind,$embedding_space);
+        return new DataResponse($page);
+    }
     #[PublicPage] #[NoCSRFRequired]
     public function resolve(int $file_id, string $etag = '', bool $local_media = false, string $kind = 'embeddings'): DataResponse {
         if ($denied = $this->denied()) { return $denied; }
@@ -100,16 +105,27 @@ class AiWorkerController extends Controller {
         $control=$state?->control()??[];
         if($kind==='all'&&$state&&is_file($state->directory().'/pipelines.json'))foreach(\OCA\Nextgallery\AI\Service\State::PIPELINES as $lane){$c=$state->forPipeline($lane)->control();if(empty($c['reset_requested'])||empty($c['paused']))return new DataResponse(['error'=>'Explicit paused reset request required for all pipelines'],409);}
         if(empty($control['reset_requested']) || empty($control['paused']))return new DataResponse(['error'=>'Explicit paused reset request required'],409);
-        $uid=$this->settings->get()['user_id'];$kind=$control['reset_kind']??$kind;
-        if(in_array($kind,['all','descriptions','ocr','audio'],true)){
+        $uid=$this->settings->get()['user_id'];$kind=$control['reset_kind']??$kind;$released=['deleted'=>0,'kept'=>0];
+        // Results belong to the file: delete what only this account can open; for shared
+        // files record the request until every account with access asked for it.
+        $stages=$kind==='all'?['descriptions','ocr','audio','embeddings']:(in_array($kind,['descriptions','ocr','audio','embeddings'],true)?[$kind]:[]);
+        if($stages){
             $lock=fopen($state->directory().'/publication.lock','c');if(!$lock||!flock($lock,LOCK_EX))throw new \RuntimeException('Publication gate unavailable');
-            try{$this->metadata->reset($uid,$kind==='all'?null:$kind);}finally{flock($lock,LOCK_UN);fclose($lock);}
+            try{
+                if($this->release){
+                    try{$selection=array_column($this->inventory->snapshot(),'file_id');}catch(\Throwable){$selection=[];}
+                    $released=$this->release->release($uid,$this->release->accountFiles($uid,$selection),$stages);
+                }else{
+                    // Without the release service (minimal setups): the account's own results only.
+                    if($kind!=='embeddings')$this->metadata->reset($uid,$kind==='all'?null:$kind);
+                    if(in_array($kind,['all','embeddings'],true))$this->embeddings?->reset($uid);
+                }
+            }finally{flock($lock,LOCK_UN);fclose($lock);}
         }
-        if(in_array($kind,['all','embeddings'],true))$this->embeddings?->reset($uid);
         // A reset asks for fresh inference: withdraw this account's shared contributions too.
         if(in_array($kind,['all','faces'],true))$this->faces?->reset($uid);
         if(!in_array($kind,['faces','audio'],true))$this->shared?->forget($uid,$kind);
-        return new DataResponse(['reset'=>true]);
+        return new DataResponse(['reset'=>true]+$released);
     }
     /** Shared stage results only for a current file this account may process. */
     private function sharedTarget(int $file_id,string $etag,string $sha256,string $kind,string $revision):?DataResponse {

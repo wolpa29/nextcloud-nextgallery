@@ -7,7 +7,7 @@ use OCP\IDBConnection;
 use OCP\AppFramework\OCS\OCSBadRequestException;
 
 class Inventory {
-    public function __construct(private IRootFolder $root, private IDBConnection $db, private Settings $settings, private Files $files) {}
+    public function __construct(private IRootFolder $root, private IDBConnection $db, private Settings $settings, private Files $files, private ?Metadata $results = null) {}
     public function forUser(string $uid):self {$copy=clone $this;$copy->settings=$this->settings->forUser($uid);return $copy;}
     private function scopes(): array {
         $config = $this->settings->get();
@@ -16,10 +16,42 @@ class Inventory {
         foreach ($config['folders'] as $path) {
             $node = $path === '/' ? $root : $root->get(ltrim($path, '/'));
             if (!$node instanceof Folder || !$node->isReadable()) { throw new OCSBadRequestException('Quellordner nicht lesbar: ' . $path); }
-            $result[] = ['storage' => (int)$node->getStorage()->getCache()->getNumericStorageId(),
-                         'path' => trim($node->getInternalPath(), '/'), 'user_path' => rtrim($path, '/')];
+            foreach ($this->locations($root, $node, rtrim($path, '/')) as $scope) { $result[$scope['storage'] . ':' . $scope['path']] ??= $scope; }
+        }
+        return array_values($result);
+    }
+    /**
+     * A selected folder and every share, group folder or external storage mounted below it:
+     * the account selected everything it sees there. Unavailable mounts are skipped.
+     */
+    private function locations(Folder $home, Folder $node, string $userPath): array {
+        $result = [$this->location($node) + ['user_path' => $userPath]];
+        try { $mounts = \OCP\Server::get(\OCP\Files\Mount\IMountManager::class)->findIn(rtrim($node->getPath(), '/')); }
+        catch (\Throwable) { return $result; }
+        foreach ($mounts as $mount) {
+            try {
+                $relative = $home->getRelativePath(rtrim($mount->getMountPoint(), '/'));
+                if ($relative === null) { continue; }
+                $mounted = $home->get(ltrim($relative, '/'));
+                if (!$mounted instanceof Folder || !$mounted->isReadable()) { continue; }
+                $result[] = $this->location($mounted) + ['user_path' => '/' . trim($relative, '/')];
+            } catch (\Throwable) { continue; }
         }
         return $result;
+    }
+    /**
+     * Where a selected folder really lives in the file cache. A share or group folder is a
+     * jail: its internal path is relative to the mount, while file cache rows carry the
+     * source storage's path. Using the jailed path would widen the scope to the whole
+     * source storage (including the owner's other folders and trash).
+     */
+    private function location(Folder $node): array {
+        if (!method_exists($node, 'getId')) { return ['storage' => (int)$node->getStorage()->getCache()->getNumericStorageId(), 'path' => trim($node->getInternalPath(), '/')]; }
+        $result = $this->db->executeQuery('SELECT storage,path FROM *PREFIX*filecache WHERE fileid=?', [$node->getId()]);
+        try { $row = $result->fetch(); } finally { $result->closeCursor(); }
+        // Not (yet) in the file cache: the storage's own view is right for non-jailed folders.
+        if (!$row) { return ['storage' => (int)$node->getStorage()->getCache()->getNumericStorageId(), 'path' => trim($node->getInternalPath(), '/')]; }
+        return ['storage' => (int)$row['storage'], 'path' => trim((string)$row['path'], '/')];
     }
     private function escaped(string $value): string { return str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $value); }
     public function page(int $cursor = 0,string $kind='descriptions',string $embedding_space=''): array {
@@ -59,19 +91,21 @@ class Inventory {
                         'size' => (int)$row['size'], 'mime' => $row['mimetype'], 'analyzed_etag' => $row['analyzed_etag'] ?? null];
             if($embedding_space!=='')$items[array_key_last($items)]['embedding_etag']=$embeddingEtags[(int)$row['fileid']]??null;
         }
+        if(in_array($kind,['descriptions','ocr','audio'],true))$items=$this->withShared($items,['analyzed_etag'=>$kind]);
         $page=['items' => $items, 'cursor' => count($rows) === 1000 ? (int)end($rows)['fileid'] : null];
         if($embedding_space!=='')$page['embedding_space']=$embedding_space;
         return $page;
     }
-    /** Published vectors are authoritative across folder-selection changes. */
+    /** Published vectors (of any account, current version) are authoritative across folder-selection changes. */
     private function embeddingStatuses(string $uid,array $ids,string $space):array {
         $result=[];
         foreach(array_chunk(array_map('intval',$ids),500) as $chunk){
             $q=$this->db->getQueryBuilder();
-            $q->selectDistinct(['file_id','etag'])->from('nextgallery_ai_vectors')
-              ->where($q->expr()->eq('user_id',$q->createNamedParameter($uid)))
-              ->andWhere($q->expr()->eq('space',$q->createNamedParameter($space)))
-              ->andWhere($q->expr()->in('file_id',$q->createNamedParameter($chunk,\OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT_ARRAY)));
+            // Stored once per file version: any account's vectors of the current version count.
+            $q->selectDistinct(['v.file_id','v.etag'])->from('nextgallery_ai_vectors','v')
+              ->innerJoin('v','filecache','f','f.fileid=v.file_id AND f.etag=v.etag')
+              ->where($q->expr()->eq('v.space',$q->createNamedParameter($space)))
+              ->andWhere($q->expr()->in('v.file_id',$q->createNamedParameter($chunk,\OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT_ARRAY)));
             $r=$q->executeQuery();
             try{while($row=$r->fetch())$result[(int)$row['file_id']]=(string)$row['etag'];}finally{$r->closeCursor();}
         }
@@ -116,6 +150,22 @@ class Inventory {
                 }
             }
         } finally { $result->closeCursor(); }
+        return $this->withShared($items,['analyzed_etag'=>'descriptions','ocr_etag'=>'ocr','audio_etag'=>'audio']);
+    }
+    /**
+     * Results are stored once per file version: another account's result for the current
+     * version completes an item as well, so no account analyses the same file again.
+     * Items are inside this account's readable selection.
+     */
+    private function withShared(array $items,array $fields):array {
+        if(!$this->results)return $items;
+        $open=[];foreach($items as $index=>$item)foreach($fields as $field=>$stage)if(($item[$field]??null)!==$item['etag']){$open[$index]=(int)$item['file_id'];break;}
+        if(!$open)return $items;
+        $current=$this->results->current($this->settings->get()['user_id'],array_values($open));
+        foreach($open as $index=>$id){
+            if(!isset($current[$id]))continue;$stages=Metadata::stages($current[$id]);
+            foreach($fields as $field=>$stage)if(($stages[$stage]??null)===$items[$index]['etag'])$items[$index][$field]=$items[$index]['etag'];
+        }
         return $items;
     }
     /** A file inside the selection; with $kind also one whose folder runs that pipeline. */
@@ -150,28 +200,29 @@ class Inventory {
         if (!$node instanceof Folder || !$node->isReadable()) {
             throw new OCSBadRequestException('Ordner nicht verfügbar');
         }
-        $storage = (int)$node->getStorage()->getCache()->getNumericStorageId();
-        $internal = trim($node->getInternalPath(), '/');
-        $userPrefix = $trimmed === '' ? '' : '/' . $trimmed;
-        $prefix = $this->escaped($internal === '' ? '' : $internal . '/') . '%';
-        $sql = "SELECT DISTINCT f.fileid,f.path FROM *PREFIX*filecache f JOIN *PREFIX*mimetypes m ON m.id=f.mimetype WHERE f.storage=? AND f.path LIKE ? ESCAPE '!' AND (m.mimetype LIKE 'image/%' OR m.mimetype LIKE 'video/%')";
-        $result = $this->db->executeQuery($sql, [$storage, $prefix]);
-        $ids = [];
-        try {
-            $internalPrefixLen = $internal === '' ? 0 : strlen($internal) + 1;
-            while ($row = $result->fetch()) {
-                $rel = substr((string)$row['path'], $internalPrefixLen);
-                $userPath = $userPrefix . '/' . ltrim($rel, '/');
-                foreach ($config['exclude_folders'] as $exclude) {
-                    $ex = '/' . trim($exclude, '/');
-                    if ($ex !== '/' && $userPrefix !== $ex && !str_starts_with($userPrefix . '/', $ex . '/') && ($userPath === $ex || str_starts_with($userPath, $ex . '/'))) {
-                        continue 2;
+        $ids = [];$requested = $trimmed === '' ? '' : '/' . $trimmed;
+        // An explicitly requested folder wins over an exclusion around it; mounts below it do not.
+        foreach ($this->locations($root, $node, $requested) as $scope) {
+            $internal = $scope['path'];$userPrefix = $scope['user_path'];
+            $prefix = $this->escaped($internal === '' ? '' : $internal . '/') . '%';
+            $sql = "SELECT DISTINCT f.fileid,f.path FROM *PREFIX*filecache f JOIN *PREFIX*mimetypes m ON m.id=f.mimetype WHERE f.storage=? AND f.path LIKE ? ESCAPE '!' AND (m.mimetype LIKE 'image/%' OR m.mimetype LIKE 'video/%')";
+            $result = $this->db->executeQuery($sql, [$scope['storage'], $prefix]);
+            try {
+                $internalPrefixLen = $internal === '' ? 0 : strlen($internal) + 1;
+                while ($row = $result->fetch()) {
+                    $rel = substr((string)$row['path'], $internalPrefixLen);
+                    $userPath = $userPrefix . '/' . ltrim($rel, '/');
+                    foreach ($config['exclude_folders'] as $exclude) {
+                        $ex = '/' . trim($exclude, '/');
+                        if ($ex !== '/' && $requested !== $ex && !str_starts_with($requested . '/', $ex . '/') && ($userPath === $ex || str_starts_with($userPath, $ex . '/'))) {
+                            continue 2;
+                        }
                     }
+                    $ids[] = (int)$row['fileid'];
                 }
-                $ids[] = (int)$row['fileid'];
+            } finally {
+                $result->closeCursor();
             }
-        } finally {
-            $result->closeCursor();
         }
         return array_values(array_unique($ids));
     }

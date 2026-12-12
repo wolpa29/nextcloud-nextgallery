@@ -58,14 +58,9 @@ class NativeSearch {
    foreach($page['items'] as $hitPosition=>$hit){
     if($hitPosition%10===0){
      $pageFileIds=array_values(array_unique(array_map(fn($entry)=>(int)$entry['file_id'],array_slice($page['items'],$hitPosition,10))));
-     $aiMetaMap=[];
-     $qMeta=$this->db->getQueryBuilder();
-     $qMeta->select('file_id','etag','metadata_json','updated_at','description','tags_text','objects_text','ocr_text')
-           ->from('nextgallery_ai_meta')
-           ->where($qMeta->expr()->eq('user_id',$qMeta->createNamedParameter($uid)))
-           ->andWhere($qMeta->expr()->in('file_id',$qMeta->createNamedParameter($pageFileIds,\OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT_ARRAY)));
-     $rMeta=$qMeta->executeQuery();
-     try{while($row=$rMeta->fetch())$aiMetaMap[(int)$row['file_id']]=$row;}finally{$rMeta->closeCursor();}
+     // Stored once per file version, shared by every account that can read the file;
+     // each hit's access is verified below before its results are used.
+     $aiMetaMap=\OCP\Server::get(\OCA\Nextgallery\AI\Service\Metadata::class)->current($uid,$pageFileIds);
     }
     $position=$cursor;$cursor++;
     if($subjectId!==''&&!isset($subjectFileIds[(int)$hit['file_id']]))continue;
@@ -87,7 +82,7 @@ class NativeSearch {
     $hit['search_match']['sources']=array_values(array_filter($hit['search_match']['sources'],function($source)use($values,$words,$uid,$file,$result){
      if($source==='embedding'){
       $space=$result['embedding_space']??null;if(!is_string($space))return false;
-      $r=$this->db->executeQuery('SELECT file_id FROM *PREFIX*nextgallery_ai_vectors WHERE user_id=? AND file_id=? AND etag=? AND space=? LIMIT 1',[$uid,$file->getId(),$file->getEtag(),$space]);try{return (bool)$r->fetchOne();}finally{$r->closeCursor();}
+      $r=$this->db->executeQuery('SELECT file_id FROM *PREFIX*nextgallery_ai_vectors WHERE file_id=? AND etag=? AND space=? LIMIT 1',[$file->getId(),$file->getEtag(),$space]);try{return (bool)$r->fetchOne();}finally{$r->closeCursor();}
      }
      return isset($values[$source])&&array_filter($words,fn($word)=>str_contains(mb_strtolower($values[$source]),$word));
     }));

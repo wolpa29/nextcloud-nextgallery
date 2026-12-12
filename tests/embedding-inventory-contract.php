@@ -29,7 +29,8 @@ try{
     $vectors->reset($uid);
     $vectors->publish('synthetic-admin',$invoice->getId(),$invoice->getEtag(),$space,$frames);
     $rows=inventoryRows($inventory->page(0,'embeddings',$space));
-    checkInventory($rows[$invoice->getId()]['embedding_etag']===null,'Other account completion leaked');
+    // Results are stored once per file version: another account's vectors of this file count.
+    checkInventory($rows[$invoice->getId()]['embedding_etag']===$invoice->getEtag(),'Other account result of the same file version not reused');
     $vectors->publish($uid,$invoice->getId(),$invoice->getEtag(),$space,$frames);
     $own->saveAccount($uid,['folders'=>['/MergeSynthetic','/'],'exclude_folders'=>[],'folder_stages'=>['/MergeSynthetic'=>['embeddings'],'/'=>['embeddings']]]);
     $rows=inventoryRows($inventory->page(0,'embeddings',$space));

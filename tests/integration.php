@@ -82,7 +82,13 @@ $files[0]->putContent(file_get_contents('/samples/bike.png'));
 ok(!$search->search($uid,'STALEROCR')['items'],'Changed file still matches old OCR');ok(($api->analysis($files[0]->getId())->getData()['stale']??false),'Changed file has no stale-analysis warning');
 $files[1]->delete();ok(!$search->search($uid,'ZX987')['items'],'Deleted file still returned');
 $query=$db->getQueryBuilder();$query->select('file_id')->from('nextgallery_ai_meta')->where($query->expr()->eq('user_id',$query->createNamedParameter('merge-other')));
-$metadata->upsert('merge-other',data($files[2],'Only synthetic other user','OTHERUSEROCR'));$other->delete();ok(!$query->executeQuery()->fetchOne(),'Deleted account retained AI records');
+// Results belong to the file: a deleted account's result stays where another account can open the
+// file and goes where nobody else can.
+$otherOnly=Server::get(IRootFolder::class)->getUserFolder('merge-other')->newFile('other-only.png',file_get_contents('/samples/dog.png'));
+$metadata->upsert('merge-other',data($otherOnly,'Only synthetic other user','OTHERUSEROCR'));$metadata->upsert('merge-other',data($files[2],'Readable by the remaining account','SHAREDOCR'));$otherOnlyId=$otherOnly->getId();$other->delete();
+$left=array_map('intval',array_column($query->executeQuery()->fetchAll(),'file_id'));
+ok(!in_array($otherOnlyId,$left,true),'Deleted account retained a result nobody else can open');ok($left===[$files[2]->getId()],'Deleted account removed a result another account can open');
+$db->executeStatement('DELETE FROM *PREFIX*nextgallery_ai_meta WHERE user_id=?',['merge-other']);
 ok($config->getUserValue($uid,'nextgallery','synthetic_preference')==='preserved','Gallery preference lost');ok($config->getUserValue($uid,'nextgallery','ai_ui_language')==='en','AI language lost');
 ok(!$config->getAppKeys('chronicle') && !$config->getAppKeys('media_ai'),'Retired apps still registered');
 $schema=$db->createSchema();ok(!$schema->hasTable('chronicle_media')&&!$schema->hasTable('chronicle_users')&&!$schema->hasTable('media_ai_meta'),'Retired tables remain');
