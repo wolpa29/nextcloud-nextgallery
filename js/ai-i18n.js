@@ -145,6 +145,8 @@ Object.assign(english,{
  "Medien: {total} · beschrieben: {descriptions} · OCR: {ocr} · Bildvektoren: {embeddings} · Personen: {faces}":"Media files: {total} · described: {descriptions} · OCR: {ocr} · image vectors: {embeddings} · people: {faces}",
  "Filter zurücksetzen":"Reset filters",
  "{stage}: {count} Fehler":"{stage}: {count} errors",
+ "1 Medium":"1 media file",
+ "Vorhandene Ergebnisse werden mitgezählt.":"Existing results are included in the count.",
  "{count} Medien":"{count} media files",
  "KI-Ergebnisse verwalten …":"Manage AI results …",
  "KI-Ergebnisse in diesem Ordner verwalten …":"Manage AI results in this folder …",
@@ -179,13 +181,51 @@ Object.assign(english,{"Videoton": "Video audio", "Gesprochene Inhalte": "Spoken
 Object.assign(english,{"Alle fünf Verarbeitungen laufen unabhängig. Modellwechsel betreffen nur die jeweilige Verarbeitung.": "All five pipelines run independently. Model changes affect only the selected pipeline.", "Pause angefordert: Die aktuelle Transkription wird beendet.": "Pause requested: stopping the current transcription.", "Pausieren beendet die aktuelle Transkription.": "Pausing stops the current transcription."});
 Object.assign(english,{"{stage} läuft gerade oder ist eingeplant. Zum Ändern zuerst pausieren und das Ende der aktuellen Datei abwarten.": "{stage} is running or queued right now. Pause it and wait for the current file to finish before changing it.", "Diese Änderung betrifft eine laufende Verarbeitung ({pipelines}). Bitte zuerst pausieren und das Ende der aktuellen Datei abwarten.": "This change affects a running process ({pipelines}). Pause it and wait for the current file to finish first.", "Diese Änderung betrifft eine laufende Verarbeitung. Bitte zuerst pausieren und das Ende der aktuellen Datei abwarten.": "This change affects a running process. Pause it and wait for the current file to finish first."});
 Object.assign(english,{"Wird gelöscht …": "Deleting …", "Neuaufbau nötig": "Rebuild needed", "Neue Dateien": "New files", "Mit Fehler gestoppt": "Stopped with an error", "Abgeschlossen mit Fehlern": "Completed with errors", "Neue Dateien verarbeiten": "Process new files", "Start abbrechen": "Cancel start", "Noch kein Lauf gestartet.": "No run started yet."});
+Object.assign(english,{
+ "Beschreibungen, Texterkennung, Bildsuche, Personen und Videoton für deine Dateien.":"Descriptions, text recognition, image search, people and audio transcription for your files.",
+ "Wähle mindestens eine Verarbeitung pro Ordner. Die Auswahl gilt auch für Unterordner und eingebundene Freigaben. Bei verschachtelten Ordnern zählt die genaueste Auswahl.":"Choose at least one processing option per folder. This includes subfolders and mounted shares. For nested folders, the most specific selection applies.",
+ "Wähle mindestens eine Verarbeitung pro Ordner.":"Choose at least one processing option per folder.",
+ "Das Zurücksetzen betrifft auch gespeicherte Ergebnisse außerhalb deiner aktuellen Ordnerauswahl. Originaldateien bleiben erhalten.":"A reset also affects stored results outside your current folder selection. Your original files are kept.",
+ "Zurückgesetzt. {count} geteilte Ergebnisse bleiben vorerst erhalten.":"Reset complete. Shared results retained for now: {count}.",
+ "Wähle eine Zeitzone aus der Liste.":"Choose a time zone from the list.",
+ "Löschen abgebrochen. Bitte die Ordnerauswahl prüfen.":"Deletion cancelled. Check your folder selection.",
+ "Die betroffenen Dateien konnten nicht ermittelt werden. Bitte die Ordnerauswahl prüfen.":"The affected files could not be determined. Check your folder selection.",
+ "Erweiterte Modelleinstellungen":"Advanced model settings",
+ "Aktiviert":"Enabled",
+ "Deaktiviert":"Disabled",
+ "Noch kein Ordner für diese Verarbeitung ausgewählt.":"No folder has been selected for this processing option yet.",
+ "Wer verarbeitet die Dateien und sieht die Ergebnisse?":"Who processes the files and sees the results?",
+ "Für Beschreibungen, Texterkennung und Bildsuche kann der Server Bilder, Video-Standbilder oder Suchanfragen an eingerichtete Modelldienste senden. Personen und Videoton verarbeitet der Nextcloud-Server lokal.":"For descriptions, OCR and image search, the server may send images, video frames or queries to configured model services. Face detection and audio transcription run locally on the Nextcloud server.",
+ "Wer eine Datei lesen darf, kann auch ihre Beschreibungen, erkannten Texte, Suchvektoren und Transkripte nutzen. Personengruppen und Korrekturen bleiben privat.":"Anyone who can read a file can use its descriptions, recognized text, search vectors and transcripts. People groups and corrections remain private.",
+ "Das Zurücksetzen umfasst auch Dateien, die deine Suche oder Filter ausblenden.":"Resetting also affects files hidden by your search or filters.",
+ "1 Fehler":"1 error",
+ "{stage}: 1 Fehler":"{stage}: 1 error",
+ "Die Einstellungen gelten für alle Konten. Nach der Verbindungsprüfung kannst du gemeldete Modell-IDs für Beschreibungen und Texterkennung auswählen.":"These settings apply to all accounts. After testing the connection, you can select the reported model IDs for descriptions and OCR.",
+ "Pausieren entfernt vorgemerkte Starts und sperrt neue und automatische Läufe. Die aktuelle Datei wird noch abgeschlossen. Beim Videoton stoppt die aktuelle Transkription.":"Pausing cancels queued starts and blocks new and automatic runs. The current file finishes, except for audio transcription, which stops immediately.",
+ "Anderer Server. Gib einen neuen API-Key ein oder wähle „Gespeicherten API-Key entfernen“.":"Server changed. Enter a new API key or choose to remove the saved key.",
+ "HTTP(S)-Adresse ohne Zugangsdaten, Leerzeichen, Abfrage oder Fragment eingeben.":"Enter an HTTP(S) URL without credentials, spaces, a query or a fragment.",
+ "Zum Entfernen das Feld für den API-Key leeren.":"Clear the API key field to remove the saved key.",
+ "Bitte einen Wert eingeben.":"Please enter a value.",
+ "Gib 0 oder mindestens 1024 Pixel ein.":"Enter 0 or at least 1,024 pixels.",
+ "Das Modell unterstützt keine Bilder. Wähle ein Modell mit Bildunterstützung.":"This model does not support images. Choose a vision model.",
+ "NextGallery KI-Verarbeitung":"NextGallery AI processing",
+ "Meine Verarbeitung":"My processing",
+ "← Galerie":"← Gallery",
+ "Gespeicherten Embedding-API-Key entfernen":"Remove saved embedding API key"
+});
 const initialLanguage=window.MediaAIi18n?.language;
 window.MediaAIi18n={
  keywords,
  get language(){return language;},
  set language(value){language=!value||String(value).toLowerCase().startsWith('de')?'de':'en';},
  t(key,values={}){let out=language==='en'?(english[key]||key):key;for(const [name,value]of Object.entries(values))out=out.replaceAll('{'+name+'}',String(value));return out;},
- apply(root){if(!root)return;const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let node;while(node=walker.nextNode()){const key=node.nodeValue.trim();if(english[key])node.nodeValue=node.nodeValue.replace(key,this.t(key));}root.querySelectorAll('[placeholder]').forEach(el=>{const key=el.getAttribute('placeholder');if(english[key])el.setAttribute('placeholder',this.t(key));});root.querySelectorAll('[aria-label]').forEach(el=>{const key=el.getAttribute('aria-label');if(english[key])el.setAttribute('aria-label',this.t(key));});root.querySelectorAll('optgroup[label]').forEach(el=>{const key=el.getAttribute('label');if(english[key])el.setAttribute('label',this.t(key));});}
+ apply(root){if(!root)return;
+ for(const attribute of ['title','aria-label']){
+  for(const el of [root,...root.querySelectorAll('['+attribute+']')]){
+   const key=el.getAttribute(attribute);if(key&&english[key])el.setAttribute(attribute,this.t(key));
+  }
+ }
+ const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let node;while(node=walker.nextNode()){const key=node.nodeValue.trim();if(english[key])node.nodeValue=node.nodeValue.replace(key,this.t(key));}root.querySelectorAll('[placeholder]').forEach(el=>{const key=el.getAttribute('placeholder');if(english[key])el.setAttribute('placeholder',this.t(key));});root.querySelectorAll('optgroup[label]').forEach(el=>{const key=el.getAttribute('label');if(english[key])el.setAttribute('label',this.t(key));});}
 };
 if(initialLanguage)window.MediaAIi18n.language=initialLanguage;
 if(typeof window.dispatchEvent==='function'&&typeof Event==='function')window.dispatchEvent(new Event('media-ai-i18n-ready'));

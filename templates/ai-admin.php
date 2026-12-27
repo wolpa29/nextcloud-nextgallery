@@ -10,13 +10,13 @@ script('nextgallery','ai-i18n'); script('nextgallery','ai-workspace'); script('n
  <form id="mai-form">
  <section class="mai-view mai-settings-view" id="mai-settings" data-view="settings" hidden>
   <div class="mai-section-header"><div><h3>Server-Einstellungen</h3><p class="mai-muted">Modelle und Dienste für alle Benutzer.</p></div></div>
-  <p class="mai-muted">Modelle werden zentral eingerichtet. Benutzer starten ihre eigenen Läufe.</p>
+  <p class="mai-muted">Die Einstellungen gelten für alle Konten. Nach der Verbindungsprüfung kannst du gemeldete Modell-IDs für Beschreibungen und Texterkennung auswählen.</p>
   <div class="mai-actions"><button id="mai-test" type="button">Beschreibung und OCR prüfen</button></div><div id="mai-model-result" role="status"></div>
   <details id="mai-processing-admin" class="mai-model"><summary>Benutzerläufe</summary><p class="mai-muted">Alle fünf Verarbeitungen laufen unabhängig. Modellwechsel betreffen nur die jeweilige Verarbeitung.</p>
    <?php foreach(['descriptions'=>'Beschreibungen','ocr'=>'Texterkennung (OCR)','embeddings'=>'Visuelle Bildsuche · Embeddings','faces'=>'Personenerkennung · Gesichter','audio'=>'Videoton · Gesprochene Inhalte'] as $kind=>$label): ?>
    <section data-admin-pipeline="<?php p($kind); ?>"><h4><?php p($label); ?></h4><p data-processing-status role="status"></p><div class="mai-actions"><button type="button" data-processing-action="pause_all" data-kind="<?php p($kind); ?>">Alle Läufe dieser Verarbeitung pausieren</button><button type="button" data-processing-action="allow_runs" data-kind="<?php p($kind); ?>" hidden>Läufe wieder erlauben</button></div><details class="mai-processing-accounts"><summary data-processing-accounts-summary>Benutzer</summary><ul data-processing-accounts></ul></details></section>
    <?php endforeach; ?>
-   <p class="mai-muted">Pausieren schließt die aktuelle Datei ab, entfernt vorgemerkte Starts und sperrt neue sowie automatische Läufe dieser Verarbeitung.</p>
+   <p class="mai-muted">Pausieren entfernt vorgemerkte Starts und sperrt neue und automatische Läufe. Die aktuelle Datei wird noch abgeschlossen. Beim Videoton stoppt die aktuelle Transkription.</p>
   </details>
   <div id="mai-model-settings"></div>
   <details id="mai-embedding-settings" class="mai-model"><summary>Visuelle Bildsuche · Embeddings</summary><label class="mai-check"><input type="checkbox" name="embedding.enabled">Für Benutzer aktivieren</label><p class="mai-muted">Bilder und Video-Standbilder; unabhängig von Beschreibungen.</p><div class="mai-grid">
@@ -65,7 +65,7 @@ script('nextgallery','ai-i18n'); script('nextgallery','ai-workspace'); script('n
    <p class="mai-muted">Gesprochene Sprache in Videos transkribieren. Vollständig lokale Spracherkennung mit Whisper auf dem Server.</p>
    <div class="mai-grid">
     <label>Modell<select name="audio.model"><option value="tiny">tiny (schnell, geringe Genauigkeit)</option><option value="base">base</option><option value="small">small (Standard, ausgewogen)</option><option value="medium">medium</option><option value="large-v3">large-v3 (höchste Genauigkeit)</option><option value="large-v3-turbo">large-v3-turbo (optimiert)</option></select></label>
-    <label>Sprache (ISO-Code, z. B. de, en; leer = automatische Erkennung)<input name="audio.language" maxlength="10" placeholder="Automatisch erkennen"></label>
+    <label>Sprache (ISO-Code, z. B. de, en; leer = automatische Erkennung)<input name="audio.language" maxlength="16" pattern="[a-zA-Z\-]{0,16}" spellcheck="false" autocapitalize="off" placeholder="Automatisch erkennen"></label>
     <label>Ausführungsgerät (Device)<select name="audio.device"><option value="cpu">CPU (Standard)</option><option value="cuda">CUDA (NVIDIA GPU)</option></select></label>
     <label>Berechnungstyp (Compute Type)<select name="audio.compute_type"><option value="default">default</option><option value="auto">auto</option><option value="int8">int8 (Standard für CPU)</option><option value="int8_float16">int8_float16</option><option value="int8_float32">int8_float32</option><option value="int8_bfloat16">int8_bfloat16</option><option value="int16">int16</option><option value="float16">float16 (empfohlen für CUDA)</option><option value="bfloat16">bfloat16</option><option value="float32">float32</option></select></label>
     <label>CPU-Threads<input type="number" name="audio.cpu_threads" min="1" max="64" step="1" required></label>

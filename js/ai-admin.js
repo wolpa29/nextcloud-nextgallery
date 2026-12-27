@@ -2,25 +2,32 @@
 'use strict';
 async function init() {
  const root=document.getElementById('media-ai-admin'); if(!root || root.dataset.ready)return; root.dataset.ready='1';
- const i18n=window.MediaAIi18n;i18n.language=root.closest('.mai-shell')?.dataset.language||document.documentElement.lang;i18n.apply(root);root.lang=i18n.language;const tr=(key,values)=>i18n.t(key,values);
+ const i18n=window.MediaAIi18n;i18n.language=root.closest('.mai-shell')?.dataset.language||document.documentElement.lang;i18n.apply(root);i18n.apply(root.closest('.mai-shell')?.querySelector('#app-navigation'));root.lang=i18n.language;const tr=(key,values)=>i18n.t(key,values);
  const guide='https://github.com/wolpa29/nextcloud-nextgallery/blob/main/docs/EXTERNAL_EMBEDDING_SERVER'+(i18n.language==='en'?'.en':'')+'.md';
  root.querySelectorAll('[data-embedding-guide]').forEach(link=>{link.href=guide+(link.hasAttribute('data-custom-guide')?'#custom-models':'');link.hreflang=i18n.language;});
  root.querySelectorAll('dialog').forEach(dialog=>dialog.addEventListener('keydown',event=>{if(event.key!=='Escape')return;event.preventDefault();event.stopPropagation();const cancel=new Event('cancel',{cancelable:true});dialog.dispatchEvent(cancel);if(!cancel.defaultPrevented)dialog.close();}));
- const $=id=>document.getElementById(id); let config=null,entries=[],cursor=null,logBusy=false,lastStatus=null,canManage=false,modelProbe=null,installBusy=false,processingState=null;
- const api=async(path,body)=>{const r=await fetch((window.NextGallerySession||window.OC).generateUrl('/apps/nextgallery/ai/admin/'+path),{method:body?'POST':'GET',credentials:'same-origin',headers:{'requesttoken':(window.NextGallerySession||window.OC).requestToken,'Content-Type':'application/json','Accept':'application/json'},body:body?JSON.stringify(body):undefined}); if(!r.ok){let detail;try{detail=(await r.json()).error;}catch{}const error=Error(detail?tr(detail):tr('Anfrage fehlgeschlagen (HTTP {code}).',{code:r.status}));error.status=r.status;throw error;}return r.json();};
+ const $=id=>document.getElementById(id); let config=null,lastStatus=null,canManage=false,modelProbe=null,installBusy=false,processingState=null;
+ const api=async(path,body)=>{const r=await fetch((window.NextGallerySession||window.OC).generateUrl('/apps/nextgallery/ai/admin/'+path),{method:body?'POST':'GET',credentials:'same-origin',headers:{'requesttoken':(window.NextGallerySession||window.OC).requestToken,'Content-Type':'application/json','Accept':'application/json'},cache:'no-store',body:body?JSON.stringify(body):undefined}); if(!r.ok){let detail;try{detail=(await r.json()).error;}catch{}const error=Error(detail?tr(detail):tr('Anfrage fehlgeschlagen (HTTP {code}).',{code:r.status}));error.status=r.status;throw error;}return r.json();};
  const message=(text,error=false)=>{$('mai-message').textContent=tr(text);$('mai-message').classList.toggle('mai-error',error);};
  const el=(tag,text,raw=false)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=raw?text:tr(text);return n;};
  function promptField(stage,key,label,rows){const l=el('label',label),t=el('textarea');t.name=stage+'.'+key;t.rows=rows;t.maxLength=20000;t.dataset.defaultPrompt='1';l.append(t);const actions=el('div');actions.className='mai-actions mai-prompt-actions';const reset=el('button','Standardprompt wiederherstellen');reset.type='button';reset.dataset.promptReset='1';reset.setAttribute('aria-label',tr('Standardprompt wiederherstellen')+' · '+tr(label)+' · '+stageNameForPrompt(stage));const note=el('span');note.className='mai-muted';const standard=()=>config?.[stage]?.['default_'+key]||'';const update=()=>note.textContent=tr(!t.value||t.value===standard()?'Standardprompt aktiv':'Eigener Prompt');t.addEventListener('input',update);reset.onclick=()=>{t.value=standard();t.dispatchEvent(new Event('input',{bubbles:true}));};actions.append(reset,note);return [l,actions];}
  function stageNameForPrompt(stage){return tr(stage==='vision'?'Bildanalyse':'Texterkennung');}
  function fields(stage,label){const section=el('details');section.className='mai-model';section.dataset.modelStage=stage;section.append(el('summary',label));const grid=el('div');grid.className='mai-grid';const advanced=el('details'),advancedGrid=el('div');advanced.append(el('summary','Erweiterte Modelleinstellungen'));advancedGrid.className='mai-grid';advanced.append(advancedGrid);
-  for(const [key,title,type] of [['url','API-Adresse','url'],['model','Modell-ID','text'],['model_revision','Modellstand (zur Dokumentation)','text'],['max_edge','Zusätzliche Kantengrenze (Pixel)','number'],['model_max_pixels','Bildbudget des Encoders (Pixel, 0 = nur Kantengrenze)','number'],['max_tokens','Max. Antwort-Tokens (0 = kein App-Limit)','number'],['timeout_seconds','Netzwerk-Wartezeit pro Anfrage (Sekunden)','number'],['temperature','Temperatur','number'],['retry_temperature','Temperatur bei Korrektur','number'],['loop_repetitions','Gleiche Textblöcke bis Abbruch','number'],['numeric_loop_repetitions','Fortlaufende Zahlen-Labels bis Abbruch','number'],['loop_retries','Korrekturversuche (0–3)','number'],['api_key','API-Key (leer = beibehalten)','password']]){const l=el('label',title),i=el('input');i.name=stage+'.'+key;i.type=type;i.autocomplete=type==='password'?'new-password':'off';if(type==='number')i.step=key.endsWith('temperature')?'0.1':'1';const bounds={model_max_pixels:[0,67108864],max_edge:[256,8192],max_tokens:[0,32768],timeout_seconds:[15,7200],temperature:[0,2],retry_temperature:[0,2],loop_repetitions:[3,20],numeric_loop_repetitions:[20,200],loop_retries:[0,3]};if(bounds[key]){i.min=bounds[key][0];i.max=bounds[key][1];}if(key!=='api_key')i.required=true;l.append(i);if(key==='model_max_pixels'){const hint=el('span');hint.className='mai-muted';i.dataset.imageEdge='1';const update=()=>hint.textContent=tr('Bis zu {mp} MP je Bild unabhängig vom Seitenverhältnis. Vollständiger Rahmen; Rasterausgleich mit kleinen weißen Rändern.',{mp:(Number(i.value)/1000000).toLocaleString(i18n.language,{maximumFractionDigits:2})});i.addEventListener('input',update);l.append(hint);}(['url','model','api_key'].includes(key)?grid:advancedGrid).append(l);}
+  for(const [key,title,type] of [['url','API-Adresse','url'],['model','Modell-ID','text'],['model_revision','Modellstand (zur Dokumentation)','text'],['max_edge','Zusätzliche Kantengrenze (Pixel)','number'],['model_max_pixels','Bildbudget des Encoders (Pixel, 0 = nur Kantengrenze)','number'],['max_tokens','Max. Antwort-Tokens (0 = kein App-Limit)','number'],['timeout_seconds','Netzwerk-Wartezeit pro Anfrage (Sekunden)','number'],['temperature','Temperatur','number'],['retry_temperature','Temperatur bei Korrektur','number'],['loop_repetitions','Gleiche Textblöcke bis Abbruch','number'],['numeric_loop_repetitions','Fortlaufende Zahlen-Labels bis Abbruch','number'],['loop_retries','Korrekturversuche (0–3)','number'],['api_key','API-Key (leer = beibehalten)','password']]){const l=el('label',title),i=el('input');i.name=stage+'.'+key;i.type=type;i.autocomplete=type==='password'?'new-password':'off';if(type==='number')i.step=key.endsWith('temperature')?'any':'1';const bounds={model_max_pixels:[0,67108864],max_edge:[256,8192],max_tokens:[0,32768],timeout_seconds:[15,7200],temperature:[0,2],retry_temperature:[0,2],loop_repetitions:[3,20],numeric_loop_repetitions:[20,200],loop_retries:[0,3]};if(bounds[key]){i.min=bounds[key][0];i.max=bounds[key][1];}if(key!=='api_key')i.required=true;l.append(i);if(key==='model_max_pixels'){const hint=el('span');hint.className='mai-muted';i.dataset.imageEdge='1';const update=()=>hint.textContent=tr('Bis zu {mp} MP je Bild unabhängig vom Seitenverhältnis. Vollständiger Rahmen; Rasterausgleich mit kleinen weißen Rändern.',{mp:(Number(i.value)/1000000).toLocaleString(i18n.language,{maximumFractionDigits:2})});i.addEventListener('input',update);l.append(hint);}(['url','model','api_key'].includes(key)?grid:advancedGrid).append(l);}
   {const l=el('label','Modellzugang'),i=el('select');i.name=stage+'.transport';for(const [value,title] of [['lmstudio','LM Studio SDK'],['openai','OpenAI-kompatible HTTP-API']]){const option=el('option',title);option.value=value;i.append(option);}l.append(i);grid.append(l);}
   if(stage==='ocr'){
    for(const [key,title,min,max] of [['tile_overlap_percent','Überlappung der OCR-Ausschnitte (%)',1,25],['max_batch_images','Max. Bilder pro OCR-Anfrage (inklusive Gesamtbild)',2,64]]){const l=el('label',title),i=el('input');i.type='number';i.name=stage+'.'+key;i.min=min;i.max=max;i.step=1;i.required=true;l.append(i);grid.append(l);}
    advanced.append(el('p','OCR sendet Gesamtbild und überlappende Originalausschnitte gemeinsam. Ausschnitte werden nicht verkleinert; die Bildanzahl muss zum Modellkontext passen.'));
   }
-  section.append(grid,advanced);advanced.append(el('p','Das Pixelbudget muss zur gemessenen Encodergrenze passen. LM Studio SDK umgeht die zusätzliche Kantenverkleinerung; das Encoderlimit bleibt wirksam.'),...promptField(stage,'prompt','Prompt (leer = bewährter Standard)',8));
-  const clear=el('label','Gespeicherten API-Key entfernen'),check=el('input');clear.className='mai-check';check.type='checkbox';check.name=stage+'.clear_api_key';clear.prepend(check);advanced.append(clear);
+  // The connection check supplies exact model and loaded instance IDs, including
+  // custom LM Studio identifiers. Never silently replace a saved model.
+  const model=grid.querySelector('[name="'+stage+'.model"]'),suggestions=el('datalist');
+  suggestions.id='mai-'+stage+'-models';model.setAttribute('list',suggestions.id);
+  model.maxLength=500;advancedGrid.querySelector('[name="'+stage+'.model_revision"]').maxLength=500;
+  const clearSuggestions=()=>suggestions.replaceChildren();
+  for(const key of ['url','api_key'])grid.querySelector('[name="'+stage+'.'+key+'"]').addEventListener('input',clearSuggestions);
+  section.append(grid,suggestions,advanced);advanced.append(el('p','Das Pixelbudget muss zur gemessenen Encodergrenze passen. LM Studio SDK umgeht die zusätzliche Kantenverkleinerung; das Encoderlimit bleibt wirksam.'),...promptField(stage,'prompt','Prompt (leer = bewährter Standard)',8));
+  const clear=el('label','Gespeicherten API-Key entfernen'),check=el('input');clear.className='mai-check';check.type='checkbox';check.name=stage+'.clear_api_key';clear.prepend(check);grid.append(clear);check.addEventListener('change',clearSuggestions);
   {const l=el('label','Antwort streamen und Schleifen früh abbrechen'),i=el('input');l.className='mai-check';i.type='checkbox';i.name=stage+'.stream';l.prepend(i);advanced.append(l);}
   advanced.append(...promptField(stage,'retry_prompt','Korrektur-Prompt (leer = Standard)',4));
   advanced.append(el('p','Leer oder unveränderter Standardtext verwendet den Standardprompt. Eigene Änderungen ersetzen ihn ab dem nächsten Lauf.'));
@@ -33,22 +40,24 @@ async function init() {
  for(const [stage,key] of [['vision','analysis_enabled'],['ocr','ocr_enabled']]){const label=el('label','Für Benutzer aktivieren'),check=el('input');label.className='mai-check';check.type='checkbox';check.name=key;label.prepend(check);$('mai-model-settings').querySelector('[data-model-stage="'+stage+'"]>summary').after(label);}
 
  function processingExplanation(){
-  const form=$('mai-form'),analysis=form.elements.analysis_enabled.checked,dense=form.elements['embedding.enabled'].checked,local=form.elements['embedding.location'].value==='local';
+  const form=$('mai-form'),dense=form.elements['embedding.enabled'].checked,local=form.elements['embedding.location'].value==='local';
   const gemma=form.elements['embedding.family'].value==='gemma2',automatic=local&&gemma&&form.elements['embedding.local_auto_setup'].checked;
   const custom=form.elements['embedding.family'].value==='custom';
   form.elements['embedding.family'].querySelector('[value="custom"]').disabled=local;
   root.querySelectorAll('[data-embedding-custom]').forEach(node=>node.hidden=local||!custom);
-  const parts=['Dateinamen und Pfade'];if(analysis)parts.push('Beschreibungen, Tags und Objekte');if(form.elements.ocr_enabled.checked)parts.push('erkannter Text');if(dense)parts.push('ähnliche Bildinhalte');if(form.elements['audio.enabled']?.checked)parts.push('gesprochene Inhalte');
    root.querySelectorAll('[data-embedding-local]').forEach(n=>n.hidden=!local);
   root.querySelectorAll('[data-embedding-auto]').forEach(n=>n.hidden=!local||!gemma);
   root.querySelectorAll('[data-embedding-auto-help]').forEach(n=>n.hidden=!automatic);
   root.querySelectorAll('[data-embedding-family]').forEach(n=>n.hidden=automatic);
   root.querySelectorAll('[data-embedding-manual]').forEach(n=>{n.hidden=!local||automatic;for(const i of n.querySelectorAll('input'))i.required=local&&!automatic;});
   root.querySelectorAll('[data-embedding-model-id]').forEach(n=>n.hidden=automatic);
-  root.querySelectorAll('[data-embedding-external]').forEach(n=>{n.hidden=local;for(const i of n.querySelectorAll('input[type=url]'))i.required=!local;});
+  root.querySelectorAll('[data-embedding-external]').forEach(n=>{
+   n.hidden=local;
+   for(const input of n.querySelectorAll('input'))input.disabled=local||!config?.can_configure_models;
+  });
   root.querySelectorAll('[data-embedding-qwen]').forEach(n=>n.hidden=!local||form.elements['embedding.family'].value!=='qwen3_vl');
   renderRequirements(automatic,local);
-  const vectorFields=['location','family','model','local_auto_setup','local_profile','local_model_path','local_qwen_source','model_revision','url','max_edge','video_frames'];const changed=config&&vectorFields.some(key=>{const input=form.elements['embedding.'+key];return input&&(input.type==='checkbox'?input.checked:input.type==='number'?Number(input.value):input.value)!==config.embedding[key];});
+  const vectorFields=['location','family','model','local_auto_setup','local_profile','local_model_path','local_qwen_source','model_revision','url','max_edge','video_frames'];const changed=config&&vectorFields.some(key=>{const input=form.elements['embedding.'+key];return input&&!input.disabled&&(input.type==='checkbox'?input.checked:input.type==='number'?Number(input.value):input.value)!==config.embedding[key];});
   root.querySelectorAll('[data-embedding-rebuild-notice]').forEach(n=>{n.hidden=!(dense&&(lastStatus?.embedding_rebuild?.required||changed&&Number(config?.embedding_total_count)>0));n.textContent=tr('Vor dem Speichern kannst du den neuen Dienst prüfen. Bei gleichem Vektorraum bleiben vorhandene Bildvektoren automatisch erhalten.');});
   const provider=!local?'external':(form.elements['embedding.local_profile'].value==='full'?'full':'native');root.querySelectorAll('[data-embedding-provider]').forEach(n=>n.value=provider);
  }
@@ -77,11 +86,18 @@ async function init() {
   }catch(e){if(formSnapshot('embedding')===snapshot){target.classList.add('mai-error');target.textContent=e.message;}}
   finally{embeddingProbeBusy=false;updateSaveState();}
  };
- const workspace=window.MediaAIWorkspace.create({root,api,tr,el,configuration:()=>config});
+ const workspace=window.MediaAIWorkspace.create({root,tr});
  const form=$('mai-form');
  let savedSnapshot=null,saving=false,saveError=false,choosingModel=false,embeddingProbeBusy=false,modelProbeBusy=false,embeddingProbeSnapshot=null,modelProbeSnapshot=null;
  window.addEventListener('beforeunload',event=>{if(savedSnapshot!==null&&formSnapshot()!==savedSnapshot){event.preventDefault();event.returnValue='';}});
  const formSnapshot=(group='')=>JSON.stringify([...form.elements].filter(i=>i.name&&(!group||i.name.startsWith(group+'.'))&&!i.disabled&&!i.readOnly).map(i=>[i.name,i.type==='checkbox'?i.checked:i.value]));
+ function online(kind){return lastStatus?.pipelines?.[kind]?.online??lastStatus?.online;}
+ const summaries=new Map();
+ for(const [kind,name] of Object.entries({descriptions:'analysis_enabled',ocr:'ocr_enabled',embeddings:'embedding.enabled',faces:'faces.enabled',audio:'audio.enabled'})){
+  const input=form.elements[name],summary=input.closest('details').querySelector('summary'),badge=el('span');
+  badge.className='mai-stage-status';badge.hidden=true;summary.append(badge);
+  summaries.set(kind,{input,badge});
+ }
  function pipelineRunning(kind){return processingState?.pipelines?.[kind]?.running??lastStatus?.pipelines?.[kind]?.state==='running';}
  function blockedPipelines(){
   const blocked=new Set();if(!config)return [];
@@ -101,12 +117,45 @@ async function init() {
  function settingsBlocked(){return blockedPipelines().length>0;}
  function formConfig(){
   const value=structuredClone(config);
-  if(!value.faces)value.faces={enabled:false,cosine_threshold:0.55,detection_threshold:0.9,min_face_size:32,min_group_size:2,max_edge:2048};
-  for(const input of form.elements){if(!input.name)continue;let x=input.type==='checkbox'?input.checked:input.type==='number'?Number(input.value):input.value;const parts=input.name.split('.');if(['folders','exclude_folders'].includes(input.name))x=input.value.split('\n').map(x=>x.trim()).filter(Boolean);if(input.dataset.defaultPrompt&&x===config[parts[0]]['default_'+parts[1]])x='';if(parts.length===2){if(!value[parts[0]])value[parts[0]]={};value[parts[0]][parts[1]]=x;}else value[parts[0]]=x;}
+  for(const input of form.elements){if(!input.name||input.disabled)continue;let x=input.type==='checkbox'?input.checked:input.type==='number'?Number(input.value):input.value;const parts=input.name.split('.');if(['folders','exclude_folders'].includes(input.name))x=input.value.split('\n').map(x=>x.trim()).filter(Boolean);if(input.dataset.defaultPrompt&&x===config[parts[0]]['default_'+parts[1]])x='';if(parts.length===2){if(!value[parts[0]])value[parts[0]]={};value[parts[0]][parts[1]]=x;}else value[parts[0]]=x;}
   if(form.elements['faces.cosine_threshold'])value.faces.cosine_threshold=Number(form.elements['faces.cosine_threshold'].value);
   return value;
  }
+ // Match server constraints before probing or saving. A blank key normally
+ // keeps the stored one. A new origin must not silently receive that key.
+ function validateConnections(){
+  for(const stage of ['vision','ocr','embedding']){
+   const url=form.elements[stage+'.url'],key=form.elements[stage+'.api_key'],clear=form.elements[stage+'.clear_api_key'];
+   let error='';
+   if(url.value&&!url.disabled){
+    try{
+     const endpoint=new URL(url.value);
+     if(!/^https?:\/\//.test(url.value)||/[\s\\?#]/.test(url.value)||endpoint.username||endpoint.password||url.value.length>2000)throw Error();
+     if(config?.[stage]?.has_api_key&&!key.value&&!clear.checked&&new URL(config[stage].url).origin!==endpoint.origin)
+      error=tr('Anderer Server. Gib einen neuen API-Key ein oder wähle „Gespeicherten API-Key entfernen“.');
+    }catch{error=tr('HTTP(S)-Adresse ohne Zugangsdaten, Leerzeichen, Abfrage oder Fragment eingeben.');}
+   }
+   url.setCustomValidity(error);
+   key.setCustomValidity(key.value&&clear.checked?tr('Zum Entfernen das Feld für den API-Key leeren.'):'');
+   for(const field of ['model','model_revision']){
+    const input=form.elements[stage+'.'+field];
+    if(input.required)input.setCustomValidity(input.value&&!input.value.trim()?tr('Bitte einen Wert eingeben.'):'');
+   }
+   const budget=form.elements[stage+'.model_max_pixels'];
+   if(budget)budget.setCustomValidity(budget.valueAsNumber>0&&budget.valueAsNumber<1024?tr('Gib 0 oder mindestens 1024 Pixel ein.'):'');
+  }
+ }
  function updateSaveState(){
+  processingExplanation();validateConnections();
+  for(const [kind,{input,badge}] of summaries){
+   const paused=processingState?.pipelines?.[kind]?.paused;
+   const state=!input.checked?'off':paused?'paused':online(kind)===false?'offline':pipelineRunning(kind)?'running':'enabled';
+   badge.hidden=!config;
+   if(badge.dataset.state!==state){
+    badge.dataset.state=state;
+    badge.textContent=tr({off:'Deaktiviert',paused:'Pausiert',offline:'Worker offline',running:'Läuft',enabled:'Aktiviert'}[state]);
+   }
+  }
   const snapshot=formSnapshot(),dirty=savedSnapshot!==null&&snapshot!==savedSnapshot,blocked=dirty?blockedPipelines():[];
   for(const [last,current,id] of [[embeddingProbeSnapshot,formSnapshot('embedding'),'mai-embedding-result'],[modelProbeSnapshot,snapshot,'mai-model-result']])if(last!==null&&last!==current)$(id).textContent=tr('Eingaben geändert. Verbindung erneut prüfen.');
   if(modelProbeSnapshot!==null&&modelProbeSnapshot!==snapshot)modelProbe=null;
@@ -120,13 +169,12 @@ async function init() {
   $('mai-embedding-test').disabled=savedSnapshot===null||embeddingProbeBusy||saving||choosingModel;
   $('mai-test').disabled=savedSnapshot===null||modelProbeBusy||saving||choosingModel;
   $('mai-embedding-test').textContent=tr(embeddingProbeBusy?'Verbindung wird geprüft …':'Verbindung prüfen');
-  processingExplanation();
   renderEmbeddingInstall();
   renderFacesInstall();
  }
  root.querySelectorAll('[data-show-processing]').forEach(button=>button.onclick=()=>{workspace.show('settings');$('mai-processing-admin').open=true;$('mai-processing-admin').scrollIntoView({behavior:'smooth',block:'start'});});
  for(const event of ['input','change'])form.addEventListener(event,e=>{if(e.target.name)updateSaveState();});
- function loadForm(){if(!config.audio)config.audio={enabled:false,model:'small',language:'',device:'cpu',compute_type:'int8',cpu_threads:4,timeout_seconds:3600};if(!config.faces)config.faces={enabled:false,cosine_threshold:0.55,detection_threshold:0.9,min_face_size:32,min_group_size:2,max_edge:2048};for(const input of form.elements){if(!input.name)continue;const parts=input.name.split('.');let v=parts.length===2?config[parts[0]]?.[parts[1]]:config[parts[0]];if(input.dataset.defaultPrompt)v=v||config[parts[0]]['default_'+parts[1]];if(input.type==='checkbox')input.checked=Boolean(v);else if(Array.isArray(v))input.value=v.join('\n');else input.value=v??'';} form.querySelectorAll('[data-image-edge]').forEach(i=>i.dispatchEvent(new Event('input')));const allowed=config.can_configure_models;form.elements.user_id.readOnly=true; $('mai-model-settings').querySelectorAll('input,select,button').forEach(i=>i.disabled=!allowed);$('mai-model-settings').querySelectorAll('textarea').forEach(i=>{i.readOnly=!allowed;i.dispatchEvent(new Event('input'));});root.querySelectorAll('#mai-embedding-settings input,#mai-embedding-settings select,[data-model-admin]').forEach(i=>i.disabled=!allowed);root.querySelectorAll('#mai-faces-settings input,#mai-faces-settings select,button[data-faces-install],#mai-audio-settings input,#mai-audio-settings select').forEach(i=>i.disabled=!allowed);processingExplanation(); savedSnapshot=formSnapshot();saveError=false;updateSaveState(); }
+ function loadForm(){if(!config.audio)config.audio={enabled:false,model:'small',language:'',device:'cpu',compute_type:'int8',cpu_threads:4,timeout_seconds:3600};if(!config.faces)config.faces={enabled:false,cosine_threshold:0.55,detection_threshold:0.9,min_face_size:32,min_group_size:3,max_edge:2048};for(const input of form.elements){if(!input.name)continue;const parts=input.name.split('.');let v=parts.length===2?config[parts[0]]?.[parts[1]]:config[parts[0]];if(input.dataset.defaultPrompt)v=v||config[parts[0]]['default_'+parts[1]];if(input.type==='checkbox')input.checked=Boolean(v);else if(Array.isArray(v))input.value=v.join('\n');else input.value=v??'';} form.querySelectorAll('[data-image-edge]').forEach(i=>i.dispatchEvent(new Event('input')));const allowed=config.can_configure_models;form.elements.user_id.readOnly=true; $('mai-model-settings').querySelectorAll('input,select,button').forEach(i=>i.disabled=!allowed);$('mai-model-settings').querySelectorAll('textarea').forEach(i=>{i.readOnly=!allowed;i.dispatchEvent(new Event('input'));});root.querySelectorAll('#mai-embedding-settings input,#mai-embedding-settings select,[data-model-admin]').forEach(i=>i.disabled=!allowed);root.querySelectorAll('#mai-faces-settings input,#mai-faces-settings select,button[data-faces-install],#mai-audio-settings input,#mai-audio-settings select').forEach(i=>i.disabled=!allowed);processingExplanation(); savedSnapshot=formSnapshot();saveError=false;updateSaveState(); }
  async function saveForm(){
   if(!config||saving||choosingModel)return false;if(savedSnapshot===formSnapshot())return true;if(settingsBlocked()||!form.reportValidity())return false;
   const submittedSnapshot=formSnapshot(),v=formConfig();
@@ -139,7 +187,19 @@ async function init() {
    embeddingChangeId=preview.config_id;embeddingChangeMode=choice.mode;embeddingAutoRebuild=choice.rebuild;}finally{choosingModel=false;updateSaveState();}
   }
   saving=true;saveError=false;updateSaveState();
-  try{config=await api('config',{config:v,embedding_change_id:embeddingChangeId,embedding_change_mode:embeddingChangeMode,embedding_auto_rebuild:embeddingAutoRebuild});if(formSnapshot()===submittedSnapshot)loadForm();else savedSnapshot=submittedSnapshot;message('');return true;}
+  try{config=await api('config',{config:v,embedding_change_id:embeddingChangeId,embedding_change_mode:embeddingChangeMode,embedding_auto_rebuild:embeddingAutoRebuild});
+   if(formSnapshot()===submittedSnapshot)loadForm();
+   else{
+    // Preserve edits made during the request, without resubmitting credentials.
+    const submitted=JSON.parse(submittedSnapshot);
+    for(const entry of submitted){
+     const [name,value]=entry,input=form.elements[name];
+     if(name.endsWith('.api_key')){if(input.value===value)input.value='';entry[1]='';}
+     if(name.endsWith('.clear_api_key')){if(input.checked===value)input.checked=false;entry[1]=false;}
+    }
+    savedSnapshot=JSON.stringify(submitted);
+   }
+   message('');return true;}
   catch(e){saveError=true;message(e.message,true);return false;}
   finally{saving=false;updateSaveState();}
  }
@@ -163,7 +223,7 @@ async function init() {
    const value=processingState.pipelines?.[kind]||processingState;
    section.querySelector('[data-processing-status]').textContent=tr(value.paused?(value.running?'Läufe gesperrt. Die aktuelle Datei wird noch abgeschlossen.':'Diese Verarbeitung ist durch den Administrator pausiert.'):'Benutzerläufe sind erlaubt.');
    const allow=section.querySelector('[data-processing-action="allow_runs"]'),pause=section.querySelector('[data-processing-action="pause_all"]');
-   allow.hidden=!value.paused;allow.disabled=value.running;pause.disabled=value.paused&&!value.running;
+   allow.hidden=!value.paused;allow.disabled=value.running;pause.hidden=Boolean(value.paused);pause.disabled=Boolean(value.paused);
    section.querySelector('[data-processing-accounts-summary]').textContent=tr('{count} Benutzer · {active} aktiv',{count:value.accounts?.length||0,active:(value.accounts||[]).filter(row=>row.state==='running'||row.requested).length});
    section.querySelector('[data-processing-accounts]').replaceChildren(...(value.accounts||[]).map(row=>el('li',row.user_id+' · '+tr(row.state==='running'?'Läuft':row.requested?'Vorgemerkt':row.paused?'Pausiert':'Bereit'),true)));
   }
@@ -197,10 +257,10 @@ async function init() {
   const active=lastStatus?.embedding_install_requested&&(lastStatus.embedding_install_profile||'lite')===profile&&['not_installed','disabled',undefined].includes(health?.phase)||['preparing','runtime','downloading','verifying'].includes(health?.phase);
   const dirty=savedSnapshot!==null&&savedSnapshot!==formSnapshot();
   root.querySelectorAll('[data-embedding-install]').forEach(button=>{
-   button.hidden=!native||Boolean(installed);button.disabled=!config?.can_configure_models||!lastStatus?.online||!supported||lastStatus?.embedding_remove?.requested||installBusy||active||saving||(dirty&&settingsBlocked());
+   button.hidden=!native||Boolean(installed);button.disabled=!config?.can_configure_models||!online('embeddings')||!supported||lastStatus?.embedding_remove?.requested||installBusy||active||saving||(dirty&&settingsBlocked());
    button.textContent=tr(active||installBusy?'Einrichtung läuft …':health?.phase==='error'?'Installation erneut versuchen':dirty?'Speichern und Gemma installieren':'Gemma installieren');
   });
-  root.querySelectorAll('[data-embedding-remove]').forEach(button=>{button.hidden=!native||!installed;button.disabled=!config?.can_configure_models||!lastStatus?.online||!lastStatus?.embedding_remove_supported||installBusy||lastStatus?.embedding_remove?.requested||lastStatus?.embedding_install_requested||pipelineRunning('embeddings');button.title=tr(pipelineRunning('embeddings')?'Zum Entfernen zuerst die laufende Verarbeitung pausieren.':'Modell und Laufzeit deinstallieren');});
+  root.querySelectorAll('[data-embedding-remove]').forEach(button=>{button.hidden=!native||!installed;button.disabled=!config?.can_configure_models||!online('embeddings')||!lastStatus?.embedding_remove_supported||installBusy||lastStatus?.embedding_remove?.requested||lastStatus?.embedding_install_requested||pipelineRunning('embeddings');button.title=tr(pipelineRunning('embeddings')?'Zum Entfernen zuerst die laufende Verarbeitung pausieren.':'Modell und Laufzeit deinstallieren');});
  }
  root.querySelectorAll('[data-embedding-remove]').forEach(button=>button.addEventListener('click',async()=>{
   if(button.disabled)return;
@@ -227,9 +287,12 @@ async function init() {
   const errors={connection_failed:'Verbindung fehlgeschlagen oder Zeitüberschreitung.',authentication_failed:'Authentifizierung am Modellserver fehlgeschlagen.',response_too_large:'Modellserver-Antwort ist zu groß.',invalid_response:'Modellserver liefert keine gültige Modellliste.',server_error:'Modellserver meldet einen Fehler.'};
   const number=x=>Number(x).toLocaleString(i18n.language);
   for(const stage of ['vision','ocr']){
-   const info=modelProbe[stage],card=el('section');card.className='mai-model-check';card.append(el('h4',stageName(stage)));
-   const state=el('p',!info.reachable?(errors[info.error]||'Verbindung fehlgeschlagen oder Zeitüberschreitung.'):!info.available?'Konfiguriertes Modell nicht verfügbar.':info.loaded===true?'Verbunden · Modell geladen':info.loaded===false?'Verbunden · Modell nicht geladen':'Verbunden · Ladestatus unbekannt');
-   if(!info.reachable||!info.available||info.loaded===false)state.className='mai-error';card.append(state);
+   const info=modelProbe[stage],card=el('section');
+   const choices=new Set([...(info.loaded_models||[]).map(model=>model.instance_id),...(info.models||[])]);
+   $('mai-'+stage+'-models').replaceChildren(...Array.from(choices).filter(Boolean).map(id=>new Option(id,id)));
+   card.className='mai-model-check';card.append(el('h4',stageName(stage)));
+   const state=el('p',!info.reachable?(errors[info.error]||'Verbindung fehlgeschlagen oder Zeitüberschreitung.'):!info.available?'Konfiguriertes Modell nicht verfügbar.':info.vision===false?'Das Modell unterstützt keine Bilder. Wähle ein Modell mit Bildunterstützung.':info.loaded===true?'Verbunden · Modell geladen':info.loaded===false?'Verbunden · Modell nicht geladen':'Verbunden · Ladestatus unbekannt');
+   if(!info.reachable||!info.available||info.vision===false||info.loaded===false)state.className='mai-error';card.append(state);
    const list=el('dl');const item=(label,value)=>list.append(el('dt',label),el('dd',value,true));
    item('Konfiguriertes Modell',info.configured_model);
    if(info.reachable){
@@ -240,7 +303,7 @@ async function init() {
     if(info.architecture)item('Architektur',info.architecture);
    }
    card.append(list);
-   if(info.loaded_models.length){card.append(el('p','Aktuell geladene Modelle'));const loaded=el('ul');for(const m of info.loaded_models){loaded.append(el('li',m.name+' · '+m.instance_id+' · '+(m.context_length?tr('{tokens} Tokens geladen',{tokens:number(m.context_length)}):tr('Kontextgröße nicht gemeldet')),true));}card.append(loaded);}
+   if(info.loaded_models?.length){card.append(el('p','Aktuell geladene Modelle'));const loaded=el('ul');for(const m of info.loaded_models){loaded.append(el('li',m.name+' · '+m.instance_id+' · '+(m.context_length?tr('{tokens} Tokens geladen',{tokens:number(m.context_length)}):tr('Kontextgröße nicht gemeldet')),true));}card.append(loaded);}
    if(info.source==='openai'&&info.reachable)card.append(el('p','Dieser Server meldet keine geladenen Instanzen oder Kontextgrößen.'));
    if(info.loaded&&info.context_length&&['qwen35','qwen3vl','qwen3_vl'].includes(info.architecture)){
     const pixels=Number(form.elements[stage+'.model_max_pixels']?.value)||info.model_max_pixels;
@@ -269,7 +332,7 @@ async function init() {
   let text='';
   if(local){
    const queued=s.embedding_install_requested&&(s.embedding_install_profile||'lite')===profile&&['not_installed','disabled',undefined].includes(health?.phase);
-   text=!s.online?tr('Worker ist offline. Bitte starten, um Gemma zu installieren oder zu nutzen.'):native&&!(profile==='lite'?(s.embedding_setup_supported||health?.setup_supported):s.embedding_setup_profiles?.includes('full'))?tr('Worker unterstützt die Installation noch nicht. Bitte nach dem App-Update neu starten.'):queued?tr('Gemma-Installation angefordert. Der Worker beginnt in Kürze.'):native&&health?.phase==='error'?tr(health.message):native&&health?.managed&&health.installed?tr(health.ready?'Lokale Bildsuche bereit. Modell und Laufzeit bleiben gespeichert.':'Gemma ist installiert. Aktiviere die visuelle Bildsuche, um es zu nutzen.'):tr(health?.message||'Gemma ist noch nicht installiert. Zum Einrichten „Gemma installieren“ auswählen.');
+   text=!online('embeddings')?tr('Worker ist offline. Bitte starten, um Gemma zu installieren oder zu nutzen.'):native&&!(profile==='lite'?(s.embedding_setup_supported||health?.setup_supported):s.embedding_setup_profiles?.includes('full'))?tr('Worker unterstützt die Installation noch nicht. Bitte nach dem App-Update neu starten.'):queued?tr('Gemma-Installation angefordert. Der Worker beginnt in Kürze.'):native&&health?.phase==='error'?tr(health.message):native&&health?.managed&&health.installed?tr(health.ready?'Lokale Bildsuche bereit. Modell und Laufzeit bleiben gespeichert.':'Gemma ist installiert. Aktiviere die visuelle Bildsuche, um es zu nutzen.'):tr(health?.message||'Gemma ist noch nicht installiert. Zum Einrichten „Gemma installieren“ auswählen.');
    if(s.online&&health?.phase==='downloading'&&health.total_bytes>0)text+=' '+tr('{received} von {total} MB · {percent} %',{received:(health.received_bytes/1000000).toLocaleString(i18n.language,{maximumFractionDigits:1}),total:Math.round(health.total_bytes/1000000),percent:Math.min(100,Math.floor(100*health.received_bytes/health.total_bytes))});
   }
   if(s.embedding_remove?.requested&&s.embedding_remove.profile===profile)text=tr('Modell und Laufzeit werden entfernt …');
@@ -295,7 +358,7 @@ async function init() {
   if(statusEl){
    statusEl.hidden=false;
    let text='';
-   if(!lastStatus?.online){
+   if(!online('faces')){
     text=tr('Worker ist offline. Bitte starten, um Gesichtsmodelle zu installieren.');
    }else if(phase==='preparing'||phase==='runtime'){
     text=tr('Python-Laufzeit wird eingerichtet …');
@@ -315,7 +378,7 @@ async function init() {
   }
   root.querySelectorAll('[data-faces-install]').forEach(button=>{
    button.hidden=installed&&ready;
-   button.disabled=!config?.can_configure_models||!lastStatus?.online||facesInstallBusy||active||saving;
+   button.disabled=!config?.can_configure_models||!online('faces')||facesInstallBusy||active||saving||settingsBlocked();
    button.textContent=tr(active?'Einrichtung läuft …':phase==='error'?'Installation erneut versuchen':'Gesichtsmodelle installieren');
   });
  }
@@ -339,7 +402,7 @@ async function init() {
   const lane=lastStatus?.pipelines?.audio,s=audioStatusData||lane?.audio_setup||lastStatus?.audio_setup||{};
   const phase=s.state||s.phase||'not_installed';target.hidden=false;
   let text;
-  if(lane&&!lane.online)text=tr('Audio-Worker ist offline. Bitte den Hintergrunddienst starten.');
+  if(!online('audio'))text=tr('Audio-Worker ist offline. Bitte den Hintergrunddienst starten.');
   else if(s.installed||s.ready||phase==='ready')text=tr('Lokale Spracherkennung bereit. Das gewählte Modell wird beim ersten Lauf geladen.');
   else if(phase==='installing')text=tr('Lokale Spracherkennung wird eingerichtet …');
   else if(phase==='error')text=tr('Einrichtung der Spracherkennung fehlgeschlagen. Bitte das Worker-Protokoll prüfen.');
@@ -348,7 +411,12 @@ async function init() {
  }
  async function status(){try{lastStatus=await api('status');await processing();await checkFacesStatus();await checkAudioStatus();embeddingSetupStatus(lastStatus);updateSaveState();workspace.status(lastStatus);}catch(e){message(e.message,true);}}
  api('config').then(c=>{canManage=true;config=c;loadForm();workspace.start();status();}).catch(e=>message(e.status===403?'Nur Administratoren dürfen diese Einstellungen öffnen.':e.message,true));
- const timer=setInterval(()=>{if(!document.contains(root)){clearInterval(timer);return;}if(canManage&&!document.hidden)status();},5000);
+ let polling=false;
+ const timer=setInterval(async()=>{
+  if(!document.contains(root)){clearInterval(timer);return;}
+  if(polling||!canManage||document.hidden)return;
+  polling=true;try{await status();}finally{polling=false;}
+ },5000);
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();

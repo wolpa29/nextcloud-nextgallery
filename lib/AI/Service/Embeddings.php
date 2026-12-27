@@ -71,7 +71,11 @@ class Embeddings {
   foreach(array_chunk($ids,500) as $chunk){$marks=implode(',',array_fill(0,count($chunk),'?'));$affected+=(int)$this->db->executeStatement('DELETE FROM *PREFIX*nextgallery_ai_vectors WHERE user_id=? AND file_id IN ('.$marks.')',array_merge([$uid],$chunk));}
   if($affected>0)$this->searchChanges?->catalog();return $affected;
  }
- public function resetAll():void {$this->db->executeStatement('DELETE FROM *PREFIX*nextgallery_ai_vectors');$this->searchChanges?->catalog();}
+ public function resetAll():void {
+  $this->db->executeStatement('DELETE FROM *PREFIX*nextgallery_ai_vectors');
+  $this->db->executeStatement('DELETE FROM *PREFIX*nextgallery_ai_release WHERE stage=?',['embeddings']);
+  $this->searchChanges?->catalog();
+ }
  public function spaces():array {
   $result=$this->db->executeQuery('SELECT DISTINCT space,dimensions FROM *PREFIX*nextgallery_ai_vectors');
   try{return $result->fetchAll();}finally{$result->closeCursor();}

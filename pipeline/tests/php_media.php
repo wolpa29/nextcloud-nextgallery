@@ -27,7 +27,14 @@ class Folder implements \OCP\Files\Folder {
  public function getInternalPath(){return 'files';}public function getRelativePath($path){return '/Camera/video.mp4';}
 }
 class Root implements \OCP\Files\IRootFolder {public function __construct(public Folder $folder){}public function getUserFolder($uid){return $this->folder;}}
-class DB implements \OCP\IDBConnection {public string $sql='';public function executeQuery($sql,$params){$this->sql=$sql;return new class {function fetchAll(){return [['fileid'=>12,'storage'=>1,'path'=>'files/Camera/video.mp4','etag'=>'v1','size'=>100000000,'mimetype'=>'video/mp4']];}function closeCursor(){}};}}
+class DB implements \OCP\IDBConnection {
+ public string $sql='';
+ public function executeQuery($sql,$params){
+  if(str_contains($sql,'nextgallery_ai_meta'))return new class {function fetch(){return false;}function closeCursor(){}};
+  $this->sql=$sql;
+  return new class {function fetchAll(){return [['fileid'=>12,'storage'=>1,'path'=>'files/Camera/video.mp4','etag'=>'v1','size'=>100000000,'mimetype'=>'video/mp4']];}function closeCursor(){}};
+ }
+}
 class Request implements \OCP\IRequest {public string $token='';public function getHeader(string $key):string{return $key==='Authorization'?$this->token:'';}}
 $checks=0;function check($ok){global $checks;$checks++;if(!$ok)throw new \Exception('Media check '.$checks.' failed');}
 $c=new Config();$settings=new \OCA\Nextgallery\AI\Service\Settings($c,new Crypto());$file=new File();$root=new Root(new Folder($file));$db=new DB();$files=new \OCA\Nextgallery\AI\Service\Files($root);$inventory=new \OCA\Nextgallery\AI\Service\Inventory($root,$db,$settings,$files);$metadata=new \OCA\Nextgallery\AI\Service\Metadata($db);$request=new Request();$controller=new \OCA\Nextgallery\Controller\AiWorkerController($request,$settings,$inventory,$metadata);$request->token='Bearer '.$settings->workerToken();
@@ -54,6 +61,11 @@ $file->storage->encrypted=true;check($controller->resolve(12,'v1',true)->data['l
 $file->size++;check($controller->resolve(12,'v1',true)->data['local_path']===null);
 $file->mime='image/jpeg';check($controller->resolve(12,'v1',true)->status===400);$file->mime='video/mp4';
 $c->values['ai_settings']='{}';check($controller->resolve(12,'v1',true)->status===400);
+$c->values['ai_settings']=json_encode(['embedding'=>['enabled'=>true],'folder_stages'=>['/'=>['descriptions']]]);
+check($controller->resolve(12,'v1',true,'embeddings')->status===404);
+check($controller->image(12,'v1','embeddings')->status===404);
+check($controller->resolve(12)->data['etag']==='v1');
+$c->values['ai_settings']='{}';
 unlink($local);$file->size=100000000;
 $file->mime='image/jpeg';check($controller->image(12,'v1')->status===413);
 $file->mime='application/pdf';try{$files->byId('paul',12);throw new \Exception('Non-media accepted');}catch(\OCP\AppFramework\OCS\OCSException $e){check(true);}

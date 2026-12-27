@@ -23,6 +23,7 @@ class AiWorkerController extends Controller {
     private function sourceFile(int $id,?string $kind=null):\OCP\Files\File|DataResponse {
         try{return $this->inventory->allowedFile($id,$kind);}
         catch(\OCP\AppFramework\OCS\OCSNotFoundException|\OCP\Files\NotFoundException|\OCP\Files\NotPermittedException){return new DataResponse(['error'=>'Media unavailable'],404);}
+        catch(\OCP\AppFramework\OCS\OCSBadRequestException $e){return new DataResponse(['error'=>$e->getMessage()],400);}
     }
     #[PublicPage] #[NoCSRFRequired]
     public function config(): DataResponse { if ($denied = $this->denied()) { return $denied; } $response = new DataResponse($this->settings->workerConfig()); $response->addHeader('Cache-Control','no-store'); return $response; }
@@ -30,13 +31,16 @@ class AiWorkerController extends Controller {
     public function inventory(int $cursor = 0,string $kind='descriptions',string $embedding_space=''): DataResponse {
         if ($denied = $this->denied()) { return $denied; }
         // Another account's results of the same file version already count as done here.
-        $page=$this->inventory->page($cursor,$kind,$embedding_space);
+        try{$page=$this->inventory->page($cursor,$kind,$embedding_space);}
+        catch(\OCP\AppFramework\OCS\OCSBadRequestException $e){return new DataResponse(['error'=>$e->getMessage()],400);}
         return new DataResponse($page);
     }
     #[PublicPage] #[NoCSRFRequired]
     public function resolve(int $file_id, string $etag = '', bool $local_media = false, string $kind = 'embeddings'): DataResponse {
         if ($denied = $this->denied()) { return $denied; }
-        $file = $this->sourceFile($file_id, $kind === 'audio' ? 'audio' : null);
+        // A metadata-only version check is also used by legacy description/OCR workers.
+        if($local_media&&!in_array($kind,['audio','embeddings'],true))return new DataResponse(['error'=>'Invalid local media pipeline'],400);
+        $file = $this->sourceFile($file_id, $local_media||$kind==='audio' ? $kind : null);
         if ($file instanceof DataResponse) return $file;
         if ($etag !== '' && !hash_equals($file->getEtag(), $etag)) { return new DataResponse(['error'=>'Media changed'],409); }
         $data = ['file_id'=>$file->getId(), 'etag'=>$file->getEtag(), 'size'=>$file->getSize()];
@@ -77,7 +81,7 @@ class AiWorkerController extends Controller {
     #[PublicPage] #[NoCSRFRequired]
     public function image(int $file_id, string $etag, string $kind = ''): StreamResponse|DataResponse {
         if ($denied = $this->denied()) { return $denied; }
-        $file = $this->sourceFile($file_id, $kind === 'audio' ? 'audio' : null);
+        $file = $this->sourceFile($file_id, in_array($kind,['','both'],true) ? null : $kind);
         if ($file instanceof DataResponse) return $file;
         if (!hash_equals($file->getEtag(), $etag)) { return new DataResponse(['error'=>'Image changed'],409); }
         $config = $this->settings->get();
@@ -103,7 +107,15 @@ class AiWorkerController extends Controller {
         if(!in_array($kind,['all','descriptions','ocr','embeddings','faces','audio'],true))return new DataResponse(['error'=>'Invalid reset kind'],400);
         $state=$kind==='all'?$this->state:$this->state?->forPipeline($kind);
         $control=$state?->control()??[];
-        if($kind==='all'&&$state&&is_file($state->directory().'/pipelines.json'))foreach(\OCA\Nextgallery\AI\Service\State::PIPELINES as $lane){$c=$state->forPipeline($lane)->control();if(empty($c['reset_requested'])||empty($c['paused']))return new DataResponse(['error'=>'Explicit paused reset request required for all pipelines'],409);}
+        $requests=[[$state,$control['reset_request_id']??null]];
+        if($kind==='all'&&$state&&is_file($state->directory().'/pipelines.json')){
+            $requests=[];
+            foreach(State::PIPELINES as $lane){
+                $pipeline=$state->forPipeline($lane);$c=$pipeline->control();
+                if(empty($c['reset_requested'])||empty($c['paused']))return new DataResponse(['error'=>'Explicit paused reset request required for all pipelines'],409);
+                $requests[]=[$pipeline,$c['reset_request_id']??null];
+            }
+        }
         if(empty($control['reset_requested']) || empty($control['paused']))return new DataResponse(['error'=>'Explicit paused reset request required'],409);
         $uid=$this->settings->get()['user_id'];$kind=$control['reset_kind']??$kind;$released=['deleted'=>0,'kept'=>0];
         // Results belong to the file: delete what only this account can open; for shared
@@ -113,7 +125,14 @@ class AiWorkerController extends Controller {
             $lock=fopen($state->directory().'/publication.lock','c');if(!$lock||!flock($lock,LOCK_EX))throw new \RuntimeException('Publication gate unavailable');
             try{
                 if($this->release){
-                    try{$selection=array_column($this->inventory->snapshot(),'file_id');}catch(\Throwable){$selection=[];}
+                    try{$selection=array_keys($this->inventory->selectedVersions());}
+                    catch(\Throwable){
+                        // A share may have disappeared after confirmation. Keep all data
+                        // and let the user repair their selection before trying again.
+                        $reason='Löschen abgebrochen. Bitte die Ordnerauswahl prüfen.';
+                        foreach($requests as [$pipeline,$id])$pipeline->cancelReset($id,$reason);
+                        return new DataResponse(['error'=>$reason],409);
+                    }
                     $released=$this->release->release($uid,$this->release->accountFiles($uid,$selection),$stages);
                 }else{
                     // Without the release service (minimal setups): the account's own results only.

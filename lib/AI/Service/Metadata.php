@@ -124,6 +124,24 @@ class Metadata {
         foreach($this->storedRows($uid,'etag,metadata_json') as $row){$counts['metadata']++;foreach(self::stages($row) as $stage=>$etag)$counts[$stage]++;}
         return $counts;
     }
+    /**
+     * Read stage identities for an already scoped set of files. Do not retain full OCR
+     * or audio payloads when an inventory or a reset only needs version markers.
+     * @return \Generator<int,array{file_id:int,user_id:string,updated_at:int,stages:array}>
+     */
+    public function stageRows(array $ids):\Generator {
+        foreach(array_chunk($ids,50) as $chunk){
+            $marks=implode(',',array_fill(0,count($chunk),'?'));
+            $r=$this->db->executeQuery('SELECT file_id,user_id,etag,updated_at,metadata_json FROM *PREFIX*nextgallery_ai_meta WHERE file_id IN ('.$marks.')',$chunk);
+            try{
+                while($row=$r->fetch()){
+                    $stages=self::stages($row);
+                    if(!$stages)continue;
+                    yield ['file_id'=>(int)$row['file_id'],'user_id'=>(string)$row['user_id'],'updated_at'=>(int)$row['updated_at'],'stages'=>$stages];
+                }
+            }finally{$r->closeCursor();}
+        }
+    }
     public function normalizeIndex(): void {
         // Nextcloud tables use binary collation. Normalize indexed copies;
         // metadata_json preserves the complete original case and wording.

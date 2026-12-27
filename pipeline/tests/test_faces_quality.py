@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import io
 import math
+import os
 from pathlib import Path
 import sqlite3
 import tempfile
@@ -426,16 +427,18 @@ class TestQualityGroupingInPipeline(unittest.TestCase):
         if faces.cv2 is None or faces.np is None:
             self.skipTest('OpenCV/NumPy not available in this runtime')
 
-        public_photo = Path('artifacts/faces-public-smoke/obama-2009.jpg')
+        fixtures = Path(os.environ.get('NEXTGALLERY_FACES_FIXTURES', Path(__file__).resolve().parents[2] / 'artifacts/faces-public-smoke'))
+        public_photo = fixtures / 'obama-2009.jpg'
         if not public_photo.is_file():
             self.skipTest('Public smoke test photo not found')
 
         model_dir = Path('/tmp/nextgallery-faces-dev')
         models = faces.faces_setup.model_paths(model_dir)
-        det_path = models['detector']
-        rec_path = models['recognizer']
+        base = Path(os.environ.get('NEXTGALLERY_FACES_MODELS', models['detector'].parent))
+        det_path = base / models['detector'].name
+        rec_path = base / models['recognizer'].name
         if not det_path.is_file() or not rec_path.is_file():
-            self.skipTest('Models not found in /tmp/nextgallery-faces-dev')
+            self.skipTest(f'Models not found in {base}')
 
         detector = faces.FaceDetector(det_path, rec_path)
         img_bytes = public_photo.read_bytes()

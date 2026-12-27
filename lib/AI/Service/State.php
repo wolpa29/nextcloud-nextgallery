@@ -263,6 +263,20 @@ class State {
         if(!in_array($kind,['descriptions','ocr','embeddings','faces','audio','all'],true))throw new OCSBadRequestException('Lösch-Auswahl ungültig');
         return $this->setControl('reset',false,'',$kind==='all'?'both':$kind);
     }
+    /** Unlock an unresolvable selection without cancelling a newer request. */
+    public function cancelReset(?string $requestId,string $reason):void {
+        $lock=fopen($this->directory().'/control.lock','c');
+        if(!$lock||!flock($lock,LOCK_EX))throw new \RuntimeException('Steuerung ist gesperrt');
+        try{
+            $control=$this->control();
+            if(empty($control['reset_requested'])||($control['reset_request_id']??null)!==$requestId)return;
+            $control['reset_requested']=false;
+            $control['paused']=true;
+            $control['pause_reason']=$reason;
+            $control['updated_at']=time();
+            $this->atomic('control.json',$control);
+        }finally{flock($lock,LOCK_UN);fclose($lock);}
+    }
     /** Purge local worker queue entries for specific files so they are not treated as cached/done. */
     public function forgetFiles(array $fileIds,string $kind='all'):void {
         $ids=array_values(array_unique(array_filter(array_map('intval',$fileIds),fn($id)=>$id>0)));
@@ -329,10 +343,12 @@ class State {
     }
     public function requestEmbeddingInstall(string $profile='lite'): array {
         if(!in_array($profile,['lite','full'],true))throw new OCSBadRequestException('Gemma-Auswahl ungültig');
+        // Migration also takes control.lock. Finish it before locking for the request.
+        $lane=$this->forPipeline('embeddings');
         $lock=fopen($this->directory().'/control.lock','c');
         if(!$lock||!flock($lock,LOCK_EX))throw new \RuntimeException('Steuerung ist gesperrt');
         try {
-            $status=$this->status();
+            $status=$lane->status();
             if(!$status['online'])throw new OCSBadRequestException('Worker ist offline. Bitte zuerst starten.');
             if(empty($status['embedding_setup_supported'])&&empty($status['embedding_service']['setup_supported']))throw new OCSBadRequestException('Worker unterstützt die Installation noch nicht. Bitte nach dem App-Update neu starten.');
             if($profile==='full'&&!in_array('full',$status['embedding_setup_profiles']??[],true))throw new OCSBadRequestException('Worker unterstützt Gemma-Original noch nicht. Bitte nach dem App-Update neu starten.');
@@ -348,10 +364,11 @@ class State {
     }
     public function requestEmbeddingRemove(string $profile): array {
         if(!in_array($profile,['lite','full'],true))throw new OCSBadRequestException('Gemma-Auswahl ungültig');
+        $lane=$this->forPipeline('embeddings');
         $lock=fopen($this->directory().'/control.lock','c');
         if(!$lock||!flock($lock,LOCK_EX))throw new \RuntimeException('Steuerung ist gesperrt');
         try {
-            $status=$this->status();
+            $status=$lane->status();
             if(!$status['online']||empty($status['embedding_remove_supported']))throw new OCSBadRequestException('Zum Entfernen muss der aktualisierte Worker online sein.');
             if($this->anyRunning('embeddings'))throw new OCSBadRequestException('Zum Entfernen zuerst die laufende Verarbeitung pausieren.');
             if(empty($status['embedding_models'][$profile]['installed']))throw new OCSBadRequestException('Diese Modellvariante ist nicht installiert.');

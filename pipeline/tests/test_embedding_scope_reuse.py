@@ -89,5 +89,19 @@ class ScopeReuse(unittest.TestCase):
             marker=json.loads((d/'embedding-rebuild.json').read_text())
             self.assertTrue(marker['required']);self.assertFalse(marker['approved']);self.assertEqual(marker['file_count'],1)
 
+    def test_rebuild_counts_only_obsolete_active_results_and_samples_nonempty_vectors(self):
+        c=self.setting();current=FakeClient(c['embedding']).space;old='b'*64
+        with tempfile.TemporaryDirectory() as tmp:
+            d=Path(tmp);store=e.Store(d/'embeddings.sqlite3')
+            rows=[('published',old,'done',1,None),('local',old,'done',1,json.dumps([{'values':[0]*256}])),
+                  ('other',current,'done',1,None),('inactive',old,'done',0,None),('retry',old,'error',1,None)]
+            with store.db:
+                store.db.executemany('INSERT INTO embeddings(id,space,status,active,vectors) VALUES (?,?,?,?,?)',rows)
+            store.db.close()
+            with patch.object(e,'Client',FakeClient):self.assertTrue(w.detect_embedding_rebuild(c,d,None))
+            marker=json.loads((d/'embedding-rebuild.json').read_text())
+            self.assertEqual(marker['file_count'],2)
+            self.assertEqual((marker['old_dimensions'],marker['new_dimensions']),(256,128))
+
 
 if __name__=='__main__':unittest.main()

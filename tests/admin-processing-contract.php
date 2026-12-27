@@ -32,7 +32,16 @@ try{
  $client->available=false;$offline=$admin->preview($wrong);verifyAdmin(!$offline['compatible']&&!$offline['ready']&&$offline['compatibility']==='unverified','Offline identity accepted or reported as different');$offlineSettings=$settings->get();$offlineCounts=$vectors->count('admin-reset-check-a');$test=$admin->inspect($wrong);verifyAdmin($test['message']==='Synthetic offline'&&$settings->get()===$offlineSettings&&$vectors->count('admin-reset-check-a')===$offlineCounts,'Candidate probe wrote config/vectors or hid diagnostic');$client->available=true;
  $different=$admin->inspect($wrong);verifyAdmin($different['ready']&&!$different['compatible']&&$different['compatibility']==='different','Reachable different space was reported offline');$matching=$admin->inspect($changed);verifyAdmin($matching['ready']&&$matching['compatible']&&$matching['compatibility']==='matching','Matching service candidate was not reusable');
  $own=$state->forUser('admin-reset-check-a')->forPipeline('embeddings');$c=$own->control();$c['reset_requested']=true;$own->atomic('control.json',$c);rejectAdmin(fn()=>$admin->save($wrong,$admin->preview($wrong)['config_id'],'reset',true),'Concurrent deletion accepted');unset($c['reset_requested']);$own->atomic('control.json',$c);
+ $another=$wrong;$another['embedding']['max_edge']=768;
+ rejectAdmin(fn()=>$admin->save($another,$admin->preview($wrong)['config_id'],'reset',true),'Confirmation accepted for another target model');
+ $cache=new SQLite3($own->directory().'/embeddings.sqlite3');
+ $cache->exec('CREATE TABLE content(sha256 TEXT,space TEXT,vectors TEXT,created_at REAL)');
+ $cache->exec("INSERT INTO content VALUES ('synthetic','old','[]',1)");$cache->close();
+ $vectors->publish('deleted-synthetic-producer',$f->getId(),$f->getEtag(),$space,[['frame'=>0,'seconds'=>0,'values'=>array_merge([1.],array_fill(0,127,0.))]]);
  $result=$admin->save($wrong,$admin->preview($wrong)['config_id'],'reset',true);verifyAdmin($result['rebuild_queued']===2,'Wrong affected rebuild accounts');verifyAdmin($vectors->spaces()===[],'Old database spaces survived reset');
+ verifyAdmin(!in_array('deleted-synthetic-producer',$state->accountIds(),true),'Deleted vector producer re-registered for rebuild');
+ $cache=new SQLite3($own->directory().'/embeddings.sqlite3');
+ verifyAdmin($cache->querySingle('SELECT COUNT(*) FROM content')===0,'Moved-file content cache survived model reset');$cache->close();
  foreach(['admin-reset-check-a','admin-reset-check-b'] as $uid){$own=$state->forUser($uid)->forPipeline('embeddings');$cache=new SQLite3($own->directory().'/embeddings.sqlite3');verifyAdmin($cache->querySingle('SELECT COUNT(*) FROM embeddings')===0,'Cache survived reset');$cache->close();$c=$own->control();verifyAdmin($c['requested']&&!$c['paused']&&$c['run_kind']==='embeddings','Automatic rebuild includes descriptions or missing queue');verifyAdmin(empty($own->status()['embedding_rebuild']['required']),'Second user approval required');}
  verifyAdmin(!$state->processingPaused('embeddings'),'Auto rebuild remains globally blocked');
  // An explicit reset without automatic rebuilding leaves all affected starts paused.

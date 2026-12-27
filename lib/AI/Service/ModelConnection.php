@@ -17,7 +17,7 @@ class ModelConnection {
             }]);
         $ok = curl_exec($handle) !== false;
         $code = (int)curl_getinfo($handle, CURLINFO_HTTP_CODE);
-        curl_close($handle);
+        unset($handle);
         return ['http_status' => $code, 'data' => json_decode($body, true),
             'error' => $tooLarge ? 'response_too_large' : (!$ok ? 'connection_failed' : null)];
     }

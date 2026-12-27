@@ -94,6 +94,7 @@ def request(url, method="GET", body=None, headers=None, timeout=60, maximum=64 *
                 payload = bounded_read(gzip.GzipFile(fileobj=io.BytesIO(payload)), maximum)
             return payload, dict(response.headers.items())
     except urllib.error.HTTPError as error:
+        error.close()
         check_budget()
         if error.code in {401, 403, 429} or error.code >= 500:
             raise ServiceUnavailable(f"HTTP {error.code} from {parts.hostname}", error.code) from None
@@ -115,6 +116,7 @@ def open_stream(url, method, body, headers, timeout=60, ca_file=None):
         with opener.open(req, timeout=network_timeout(timeout)) as response, track_response(response):
             yield response
     except urllib.error.HTTPError as error:
+        error.close()
         check_budget()
         if error.code in {401, 403, 429} or error.code >= 500:
             raise ServiceUnavailable(f'HTTP {error.code} from {parts.hostname}', error.code) from None
@@ -414,9 +416,40 @@ class Model:
 
     def health(self):
         data, _ = request(self.url + '/models', headers=env_header(self.config.get('api_key_env')), timeout=5, maximum=1024*1024, ca_file=self.config.get('ca_file'))
-        ids = {model['id'] for model in json.loads(data)['data']}
-        if self.config['model'] not in ids:
+        try:
+            response = json.loads(data)
+        except ValueError:
+            raise ServiceUnavailable('Ungültige Modellliste vom Modellserver.') from None
+        models = response.get('data') if isinstance(response, dict) else None
+        if not isinstance(models, list):
+            raise ServiceUnavailable('Ungültige Modellliste vom Modellserver.')
+        if not any(isinstance(model, dict) and model.get('id') == self.config['model'] for model in models) and self.lmstudio_loaded() is not True:
             raise ServiceUnavailable(f'Configured {self.stage} model is not available at its endpoint')
+
+    def lmstudio_loaded(self):
+        """Check exact loaded instances and aliases. Older servers may not report this."""
+        if self.config.get('transport') != 'lmstudio' or not self.url.endswith('/v1'):
+            return None
+        try:
+            data, _ = request(self.url[:-3] + '/api/v1/models', headers=env_header(self.config.get('api_key_env')),
+                              timeout=5, maximum=1024*1024, ca_file=self.config.get('ca_file'))
+            response = json.loads(data)
+        except (PipelineError, ValueError):
+            return None
+        rows = response.get('models') if isinstance(response, dict) else None
+        if not isinstance(rows, list):
+            return None
+        target = self.config['model']
+        loaded = None
+        for row in rows:
+            if not isinstance(row, dict) or row.get('type') != 'llm' or not isinstance(row.get('loaded_instances'), list):
+                continue
+            ids = [item['id'] for item in row['loaded_instances'] if isinstance(item, dict) and item.get('id')]
+            if target in ids:
+                return True
+            if row.get('key') == target:
+                loaded = bool(ids)
+        return loaded
 
     def schema(self):
         if self.stage == 'ocr':
@@ -492,6 +525,7 @@ class Model:
         threshold = max(3, min(20, int(self.config.get('loop_repetitions', 5))))
         numeric_threshold = max(20, min(200, int(self.config.get('numeric_loop_repetitions', 40))))
         headers = env_header(self.config.get('api_key_env')) | {'Content-Type': 'application/json', 'Accept': 'text/event-stream'}
+        consecutive_server_errors = 0
         for attempt in range(1, retries + 2):
             check_budget()
             start, response = time.monotonic(), {}
@@ -544,6 +578,16 @@ class Model:
                         self.health()
                     except (PipelineError, ValueError, KeyError, TypeError, OSError) as unavailable:
                         raise ServiceUnavailable(str(unavailable)) from None
+                    # The catalogue can still list a model after its engine has
+                    # stopped. Check load state only after a failed prediction,
+                    # allowing normal just-in-time model loading on the first try.
+                    if self.lmstudio_loaded() is False:
+                        raise ServiceUnavailable('LM Studio ist erreichbar, aber das Modell ist nicht mehr geladen.') from None
+                    consecutive_server_errors = 0 if error.input_error else consecutive_server_errors + 1
+                    if consecutive_server_errors >= 2 or (consecutive_server_errors and not retries):
+                        raise ServiceUnavailable('Der Modellserver meldet Inferenzfehler. Modell und Serverprotokoll prüfen.') from None
+                else:
+                    consecutive_server_errors = 0
                 if isinstance(error, StreamFailure): response = error.response
                 choices = response.get('choices') if isinstance(response, dict) else None
                 failed_choice = choices[0] if isinstance(choices,list) and choices and isinstance(choices[0],dict) else {}
@@ -732,12 +776,19 @@ class Publisher:
                  'metadata': metadata, 'exif': json.loads(row['exif']), 'revision': row['revision']})
 
 
-def publish_pending(store, publisher, limit=100, heartbeat=lambda: None):
+def publish_pending(store, publisher, limit=100, heartbeat=lambda: None, *, file_id=None):
     if publisher is None:
         return {'published': 0, 'publish_errors': 0}
     good = bad = 0
-    rows = store.db.execute("SELECT * FROM files WHERE active=1 AND status='done' AND COALESCE(published_revision,'')<>revision ORDER BY path LIMIT ?", (limit or -1,)).fetchall()
-    for row in rows:
+    # Keep only IDs in memory while catching up after an outage. A bad item at
+    # the front of the queue must not block publication of each newly finished file.
+    pending = "active=1 AND status='done' AND COALESCE(published_revision,'')<>revision"
+    ids = [file_id] if file_id is not None else [
+        row[0] for row in store.db.execute('SELECT id FROM files WHERE '+pending+' ORDER BY path LIMIT ?', (limit or -1,))]
+    for identifier in ids:
+        row = store.db.execute('SELECT * FROM files WHERE id=? AND '+pending, (identifier,)).fetchone()
+        if row is None:
+            continue
         heartbeat()
         try:
             publisher.send(row)
@@ -748,8 +799,8 @@ def publish_pending(store, publisher, limit=100, heartbeat=lambda: None):
             with store.db:
                 store.db.execute('UPDATE files SET publish_error=? WHERE id=?', (str(error)[:300], row['id']))
             bad += 1
-            if 'Connection unavailable' in str(error):
-                break
+            if isinstance(error, ServiceUnavailable) or 'Connection unavailable' in str(error):
+                return {'published': good, 'publish_errors': bad, 'unavailable': str(error)}
     return {'published': good, 'publish_errors': bad}
 
 
@@ -775,24 +826,28 @@ def share_backlog(store, shared, stages, heartbeat=lambda: None, should_stop=lam
     prompts: they stay valid for that account, so they may serve others too."""
     if shared is None:
         return 0
-    rows = store.db.execute("""SELECT MIN(locator) locator,etag,sha256,metadata FROM files
+    # Do not materialize the entire account's OCR and descriptions in memory.
+    # SQLite selects the id/etag associated with the minimum locator per hash.
+    rows = store.db.execute("""SELECT MIN(locator) locator,id,etag,sha256 FROM files
         WHERE active=1 AND status='done' AND analyzed_etag=etag AND locator IS NOT NULL AND sha256 IS NOT NULL AND metadata IS NOT NULL
         GROUP BY sha256""").fetchall()
     offered = 0
     for row in rows:
-        if should_stop():
+        if not getattr(shared, 'available', True) or should_stop():
             break
+        offered_stages = {r[0] for r in store.db.execute('SELECT stage FROM shared WHERE sha256=?', (row['sha256'],))}
+        missing = [stage for stage in stages if stage not in offered_stages]
+        if not missing:
+            continue
         try:
-            metadata = json.loads(row['metadata'])
+            metadata = json.loads(store.db.execute('SELECT metadata FROM files WHERE id=?',(row['id'],)).fetchone()[0])
         except ValueError:
             continue
         provenance = metadata.get('provenance') or {}
-        for stage in stages:
+        for stage in missing:
             result = metadata.get(stage)
             # Adopted results are already shared; skipped videos have no OCR.
             if not isinstance(result, dict) or (provenance.get('output_channels') or {}).get(stage) == 'shared' or result.get('source') == 'skipped_video':
-                continue
-            if store.db.execute('SELECT 1 FROM shared WHERE sha256=? AND stage=?', (row['sha256'], stage)).fetchone():
                 continue
             # The cache row holding exactly this result names its model revision.
             candidates = store.db.execute('SELECT revision,result FROM results WHERE sha256=? AND stage=?', (row['sha256'], stage)).fetchall()
@@ -817,7 +872,22 @@ def run(config, store, source, models, limit=100, max_seconds=3600, preprocess=p
                        'publication': publisher.config if publisher else None, 'video': config.get('video', {})})
     start = time.monotonic()
     with store.lease(duration=max(1800, 2*sum(m.config.get('timeout_seconds', 300) for m in models.values())+300)) as heartbeat:
-        publication = publish_pending(store, publisher, limit, heartbeat)
+        publication = {'published': 0, 'publish_errors': 0}
+        completed, errors, cache_hits = 0, 0, 0
+        def publish(file_id=None):
+            batch = publish_pending(store, publisher, limit, heartbeat, file_id=file_id)
+            for key in publication:
+                publication[key] += batch[key]
+            if 'unavailable' in batch:
+                # The finished analysis stays ready for publication, even if
+                # the model is offline when the administrator resumes the run.
+                reason = 'Veröffentlichung pausiert: ' + batch['unavailable']
+                observe('service_unavailable', level='error', stage='publishing', reason=reason, stats=store.stats())
+                return {'state':'deferred', 'reason':reason, 'processed':completed, 'errors':errors,
+                        'cached_stage_results':cache_hits, 'seconds':round(time.monotonic()-start,3),
+                        'stats':store.stats(), **publication}
+        if deferred := publish():
+            return deferred
         # Offline GPU host: no full inventory or image downloads that day.
         try:
             for model in models.values():
@@ -834,7 +904,6 @@ def run(config, store, source, models, limit=100, max_seconds=3600, preprocess=p
         todo = store.db.execute("SELECT id,path,locator,etag,size,mime FROM files WHERE scope=? AND active=1 AND status IN ('pending','error') AND retry_at<=? ORDER BY path", (source.scope, time.time())).fetchall()
         observe("inventory_finished", stats=store.stats(), total=len(items))
         share_backlog(store, shared, list(models), heartbeat, should_stop)
-        completed, errors, cache_hits = 0, 0, 0
         for row in todo:
             if should_stop() or (limit and completed + errors >= limit) or (max_seconds and time.monotonic()-start >= max_seconds):
                 break
@@ -945,9 +1014,8 @@ def run(config, store, source, models, limit=100, max_seconds=3600, preprocess=p
                     check_budget()
                     store.finish(item, hash_, metadata, exif)
                 completed += 1
-                if publisher is not None:
-                    immediate = publish_pending(store, publisher, 1, heartbeat)
-                    publication = {key: publication[key] + immediate[key] for key in publication}
+                if publisher is not None and (deferred := publish(item.key)):
+                    return deferred
                 attempts = metadata['provenance'].get('inference_attempts', {})
                 observe("file_finished", path=item.path, file_id=item.locator, stats=store.stats(),
                     corrective_retries=sum(max(0,len(history)-1) for history in attempts.values()),
@@ -970,8 +1038,8 @@ def run(config, store, source, models, limit=100, max_seconds=3600, preprocess=p
                 store.fail(item, error)
                 errors += 1
                 observe("file_error", level="error", path=item.path, file_id=item.locator, stage=current_stage, state='timeout' if isinstance(error,ImageTimeout) else 'error', seconds=round(time.monotonic()-image_start,3), error=str(error)[:300], stats=store.stats())
-        new_publication = publish_pending(store, publisher, limit, heartbeat)
-        publication = {key: publication[key]+new_publication[key] for key in publication}
+        if deferred := publish():
+            return deferred
         return {"state": "finished", "processed": completed, "errors": errors,
                 "cached_stage_results": cache_hits, "seconds": round(time.monotonic()-start, 3), "stats": store.stats(), **publication}
 

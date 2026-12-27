@@ -10,6 +10,8 @@ from unittest.mock import Mock, patch
 from PIL import Image
 
 import media_ai_faces as faces
+import app_worker as worker
+from media_ai_errors import ServiceUnavailable
 
 
 class MockItem:
@@ -206,6 +208,33 @@ class FacesPipelineTests(unittest.TestCase):
             self.assertEqual(result['stats']['done'], 1)
             self.assertEqual(len(api.published), 0)
             mock_detector.process_image.assert_not_called()
+
+    def test_outage_stops_face_lane_without_persisting_file_errors_and_resumes(self):
+        for failure in ('face_artifacts_error','publish_error'):
+            with self.subTest(failure=failure),tempfile.TemporaryDirectory() as temp:
+                root=Path(temp)
+                config={'faces':{'enabled':True},'_model_directory':str(root)}
+                for path in faces.faces_setup.model_paths(root).values():
+                    path.parent.mkdir(parents=True,exist_ok=True)
+                    path.touch()
+                api=MockAPI()
+                api.face_artifacts_response={'detections':[], 'inference_revision':'a'*64}
+                setattr(api,failure,ServiceUnavailable('503 synthetic outage',503))
+                items=[MockItem(1,'v1',analyzed_etag='v1'),MockItem(2,'v2'),MockItem(3,'v3')]
+                reporter=Mock()
+                control=root/'control-faces.json'
+                worker.atomic(control,{'paused':False})
+                with patch.object(worker,'NativeSource',return_value=MockSource(items,self.raw_image)):
+                    first=worker.faces_cycle(api,config,root,reporter,{})['faces']
+                    self.assertEqual(first['state'],'paused')
+                    self.assertTrue(worker.read(control,{})['paused'])
+                    self.assertEqual(first['stats'],{'done':1,'pending':2,'error':0})
+                    self.assertEqual(api.published,[])
+                    worker.atomic(control,{'paused':False})
+                    second=worker.faces_cycle(api,config,root,reporter,{})['faces']
+                    self.assertEqual(second['stats'],{'done':3,'pending':0,'error':0})
+                    self.assertEqual(second['processed'],2)
+                    self.assertEqual([body['file_id'] for body in api.published],[2,3])
 
     def test_store_done_cannot_override_empty_or_stale_analyzed_etag(self):
         with tempfile.TemporaryDirectory() as temp:

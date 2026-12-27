@@ -10,7 +10,7 @@ class EmbeddingClient {
   curl_setopt_array($handle,[CURLOPT_FOLLOWLOCATION=>false,CURLOPT_PROXY=>'',CURLOPT_CONNECTTIMEOUT=>2,CURLOPT_TIMEOUT=>$timeout,CURLOPT_HTTPHEADER=>$headers,
    CURLOPT_WRITEFUNCTION=>function($curl,$chunk)use(&$wire){if(strlen($wire)+strlen($chunk)>1048576)return 0;$wire.=$chunk;return strlen($chunk);}]);
   if($body!==null)curl_setopt_array($handle,[CURLOPT_POST=>true,CURLOPT_POSTFIELDS=>json_encode($body,JSON_THROW_ON_ERROR)]);
-  $ok=curl_exec($handle)!==false;$code=curl_getinfo($handle,CURLINFO_HTTP_CODE);curl_close($handle);
+  $ok=curl_exec($handle)!==false;$code=curl_getinfo($handle,CURLINFO_HTTP_CODE);unset($handle);
   if($code===401 || $code===403)throw new \RuntimeException('Authentifizierung am Embedding-Server fehlgeschlagen. API-Key prüfen.');
   if(!$ok&&$config['location']==='local')throw new \RuntimeException('Lokaler Embedding-Dienst läuft noch nicht. Gemma installieren oder den Worker prüfen.');
   if(!$ok)throw new \RuntimeException('Embedding-Dienst nicht erreichbar oder Zeitüberschreitung. Adresse und Netzwerk prüfen.');

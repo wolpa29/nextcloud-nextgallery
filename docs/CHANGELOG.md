@@ -1,5 +1,14 @@
 # Version history
 
+## 0.4.52 — 2026-12-27
+
+- Updated gallery navigation, dialogs and settings for narrow screens. The light and dark themes now follow the NextGallery Android app. Browser history restores the selected view and edits survive failed saves.
+- Offline links and downloads stay with the selected gallery. Portable files exclude other galleries and content from open analysis or processing panels. Search cancels outdated requests and keeps image and video speech filters consistent.
+- The Nextcloud admin settings work directly inside Nextcloud. Model checks offer a list of IDs. Changing the server in the form requires an explicit decision about a saved API key.
+- Personal processing shows clearer controls, counts and filters for descriptions, OCR, image search, People and video speech. Improved handling of shared folders, numeric folder names, transcripts and large OCR inventories.
+- Folder resets respect selection boundaries. Full resets include previously processed files. If access to a selected folder disappears before a reset runs, processing cancels the request and lets the user correct the selection.
+- Improved recovery from model outages and interrupted responses, preserved completed work and tightened checks before rebuilding image vectors. Restart the NextGallery AI service after updating to pick up the worker changes.
+
 ## 0.4.51 — 2026-12-12
 
 - Results belong to the file, not to the account that produced them. Resetting deletes a result right away only where no other account can open the file. For a file other accounts can also open, the reset is recorded and the result is deleted once every account with access has reset it; until then it stays usable for everyone. A new result of the file clears earlier requests. Deleting an account keeps results of files other accounts can open. Who can open a file comes from Nextcloud's mount cache (home, shares, group folders, external storages).

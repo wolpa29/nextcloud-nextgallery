@@ -14,7 +14,10 @@ class Inventory {
         $root = $this->root->getUserFolder($config['user_id']);
         $result = [];
         foreach ($config['folders'] as $path) {
-            $node = $path === '/' ? $root : $root->get(ltrim($path, '/'));
+            try { $node = $path === '/' ? $root : $root->get(ltrim($path, '/')); }
+            catch (\OCP\Files\NotFoundException|\OCP\Files\NotPermittedException) {
+                throw new OCSBadRequestException('Quellordner nicht lesbar: ' . $path);
+            }
             if (!$node instanceof Folder || !$node->isReadable()) { throw new OCSBadRequestException('Quellordner nicht lesbar: ' . $path); }
             foreach ($this->locations($root, $node, rtrim($path, '/')) as $scope) { $result[$scope['storage'] . ':' . $scope['path']] ??= $scope; }
         }
@@ -60,22 +63,21 @@ class Inventory {
         if ($cursor < 0) { throw new OCSBadRequestException('Inventar-Cursor ungültig'); }
         $scopes = $this->scopes();
         $config = $this->settings->get();
-        $conditions = []; $parameters = [$config['user_id'], $cursor];
+        $conditions = []; $parameters = [$cursor];
         foreach ($scopes as $scope) {
             $conditions[] = "(f.storage=? AND f.path LIKE ? ESCAPE '!')";
             $parameters[] = $scope['storage']; $parameters[] = $this->escaped(($scope['path'] === '' ? '' : $scope['path'] . '/')) . '%';
         }
         // Read core file cache only; versions, paths and metadata are never modified.
-        $sql = 'SELECT DISTINCT f.fileid,f.storage,f.path,f.etag,f.size,m.mimetype,a.etag AS analyzed_etag,a.metadata_json FROM *PREFIX*filecache f JOIN *PREFIX*mimetypes m ON m.id=f.mimetype LEFT JOIN *PREFIX*nextgallery_ai_meta a ON a.file_id=f.fileid AND a.user_id=? WHERE f.fileid>? AND (m.mimetype LIKE \'image/%\' OR m.mimetype LIKE \'video/%\') AND (' . implode(' OR ', $conditions) . ') ORDER BY f.fileid LIMIT 1000';
+        $sql = 'SELECT f.fileid,f.storage,f.path,f.etag,f.size,m.mimetype FROM *PREFIX*filecache f JOIN *PREFIX*mimetypes m ON m.id=f.mimetype WHERE f.fileid>? AND (m.mimetype LIKE \'image/%\' OR m.mimetype LIKE \'video/%\') AND (' . implode(' OR ', $conditions) . ') ORDER BY f.fileid LIMIT 1000';
         $result = $this->db->executeQuery($sql, $parameters);
         try { $rows = $result->fetchAll(); } finally { $result->closeCursor(); }
-        $config = $this->settings->get(); $items = [];
+        $items = [];
         $faceEtags=$kind==='faces'?$this->faceStatuses($config['user_id'],array_column($rows,'fileid')):[];
         $embeddingEtags=$embedding_space!==''?$this->embeddingStatuses($config['user_id'],array_column($rows,'fileid'),$embedding_space):[];
         foreach ($rows as $row) {
             if(in_array($kind,['ocr','faces'],true)&&str_starts_with($row['mimetype'],'video/'))continue;
             if($kind==='audio'&&!str_starts_with($row['mimetype'],'video/'))continue;
-            $stages=Metadata::stages(['etag'=>$row['analyzed_etag']??null,'metadata_json'=>$row['metadata_json']??'{}']);$row['analyzed_etag']=$kind==='faces'?($faceEtags[(int)$row['fileid']]??null):($stages[$kind]??null);
             $path = null;
             foreach ($scopes as $scope) {
                 if ((int)$row['storage'] === $scope['storage'] && str_starts_with($row['path'], ($scope['path'] === '' ? '' : $scope['path'] . '/'))) {
@@ -88,10 +90,10 @@ class Inventory {
             }
             if (!in_array($kind, Settings::stagesFor($config, $path), true)) { continue; }
             $items[] = ['file_id' => (int)$row['fileid'], 'path' => ltrim($path, '/'), 'etag' => $row['etag'],
-                        'size' => (int)$row['size'], 'mime' => $row['mimetype'], 'analyzed_etag' => $row['analyzed_etag'] ?? null];
+                        'size' => (int)$row['size'], 'mime' => $row['mimetype'], 'analyzed_etag' => $faceEtags[(int)$row['fileid']] ?? null];
             if($embedding_space!=='')$items[array_key_last($items)]['embedding_etag']=$embeddingEtags[(int)$row['fileid']]??null;
         }
-        if(in_array($kind,['descriptions','ocr','audio'],true))$items=$this->withShared($items,['analyzed_etag'=>$kind]);
+        if(in_array($kind,['descriptions','ocr','audio'],true))$this->fillStages($items,$config['user_id'],['analyzed_etag'=>$kind]);
         $page=['items' => $items, 'cursor' => count($rows) === 1000 ? (int)end($rows)['fileid'] : null];
         if($embedding_space!=='')$page['embedding_space']=$embedding_space;
         return $page;
@@ -126,18 +128,24 @@ class Inventory {
     }
     /** Small inventory fields only: no downloads and no analysis JSON. */
     public function snapshot(): array {
+        return $this->selection(true);
+    }
+    /** Current versions only, without reading any OCR or transcript bodies. */
+    public function selectedVersions(): array {
+        return array_column($this->selection(false),'etag','file_id');
+    }
+    private function selection(bool $withStages): array {
         $scopes = $this->scopes(); $config = $this->settings->get();
-        $conditions = []; $parameters = [$config['user_id']];
+        $conditions = []; $parameters = [];
         foreach ($scopes as $scope) {
             $conditions[] = "(f.storage=? AND f.path LIKE ? ESCAPE '!')";
             $parameters[] = $scope['storage'];
             $parameters[] = $this->escaped(($scope['path'] === '' ? '' : $scope['path'].'/')).'%';
         }
-        $sql = "SELECT DISTINCT f.fileid,f.storage,f.path,f.etag,f.size,m.mimetype,a.etag AS analyzed_etag,a.metadata_json,a.updated_at FROM *PREFIX*filecache f JOIN *PREFIX*mimetypes m ON m.id=f.mimetype LEFT JOIN *PREFIX*nextgallery_ai_meta a ON a.file_id=f.fileid AND a.user_id=? WHERE (m.mimetype LIKE 'image/%' OR m.mimetype LIKE 'video/%') AND (".implode(' OR ', $conditions).') ORDER BY f.fileid';
+        $sql = "SELECT f.fileid,f.storage,f.path,f.etag,f.size,m.mimetype FROM *PREFIX*filecache f JOIN *PREFIX*mimetypes m ON m.id=f.mimetype WHERE (m.mimetype LIKE 'image/%' OR m.mimetype LIKE 'video/%') AND (".implode(' OR ', $conditions).') ORDER BY f.fileid';
         $result = $this->db->executeQuery($sql, $parameters); $items = [];
         try {
             while ($row = $result->fetch()) {
-                $stages=Metadata::stages(['etag'=>$row['analyzed_etag']??null,'metadata_json'=>$row['metadata_json']??'{}']);$row['analyzed_etag']=$stages['descriptions']??null;$row['ocr_etag']=$stages['ocr']??null;$row['audio_etag']=$stages['audio']??null;
                 foreach ($scopes as $scope) {
                     $prefix = $scope['path'] === '' ? '' : $scope['path'].'/';
                     if ((int)$row['storage'] !== $scope['storage'] || !str_starts_with($row['path'], $prefix)) { continue; }
@@ -145,28 +153,37 @@ class Inventory {
                     foreach ($config['exclude_folders'] as $exclude) {
                         if ($exclude === '/' || $path === $exclude || str_starts_with($path, rtrim($exclude, '/').'/')) { continue 3; }
                     }
-                    $items[] = ['file_id'=>(int)$row['fileid'],'path'=>ltrim($path,'/'),'etag'=>$row['etag'],'size'=>(int)$row['size'],'mime'=>$row['mimetype'],'analyzed_etag'=>$row['analyzed_etag'],'updated_at'=>(int)$row['updated_at'],'ocr_etag'=>$row['ocr_etag'],'audio_etag'=>$row['audio_etag'],'stages'=>Settings::stagesFor($config,$path)];
+                    if(!$withStages){
+                        $items[]=['file_id'=>(int)$row['fileid'],'path'=>ltrim($path,'/'),'etag'=>$row['etag']];
+                        break;
+                    }
+                    $items[] = ['file_id'=>(int)$row['fileid'],'path'=>ltrim($path,'/'),'etag'=>$row['etag'],'size'=>(int)$row['size'],'mime'=>$row['mimetype'],'analyzed_etag'=>null,'updated_at'=>0,'ocr_etag'=>null,'audio_etag'=>null,'stages'=>Settings::stagesFor($config,$path)];
                     break;
                 }
             }
         } finally { $result->closeCursor(); }
-        return $this->withShared($items,['analyzed_etag'=>'descriptions','ocr_etag'=>'ocr','audio_etag'=>'audio']);
+        if($withStages)$this->fillStages($items,$config['user_id'],['analyzed_etag'=>'descriptions','ocr_etag'=>'ocr','audio_etag'=>'audio']);
+        return $items;
     }
     /**
      * Results are stored once per file version: another account's result for the current
      * version completes an item as well, so no account analyses the same file again.
      * Items are inside this account's readable selection.
      */
-    private function withShared(array $items,array $fields):array {
-        if(!$this->results)return $items;
-        $open=[];foreach($items as $index=>$item)foreach($fields as $field=>$stage)if(($item[$field]??null)!==$item['etag']){$open[$index]=(int)$item['file_id'];break;}
-        if(!$open)return $items;
-        $current=$this->results->current($this->settings->get()['user_id'],array_values($open));
-        foreach($open as $index=>$id){
-            if(!isset($current[$id]))continue;$stages=Metadata::stages($current[$id]);
-            foreach($fields as $field=>$stage)if(($stages[$stage]??null)===$items[$index]['etag'])$items[$index][$field]=$items[$index]['etag'];
+    private function fillStages(array &$items,string $uid,array $fields):void {
+        $positions=array_flip(array_column($items,'file_id'));
+        $metadata=$this->results??new Metadata($this->db);
+        foreach($metadata->stageRows(array_keys($positions)) as $row){
+            $index=$positions[$row['file_id']];
+            foreach($fields as $field=>$stage){
+                if(!isset($row['stages'][$stage]))continue;
+                $etag=$row['stages'][$stage];
+                // Keep our own older revision as "changed" only without a current result.
+                if($etag!==$items[$index]['etag']&&($row['user_id']!==$uid||$items[$index][$field]!==null))continue;
+                $items[$index][$field]=$etag;
+                if(isset($items[$index]['updated_at']))$items[$index]['updated_at']=max($row['updated_at'],$items[$index]['updated_at']);
+            }
         }
-        return $items;
     }
     /** A file inside the selection; with $kind also one whose folder runs that pipeline. */
     public function allowedFile(int $id, ?string $kind = null): \OCP\Files\File {
@@ -183,47 +200,17 @@ class Inventory {
     }
     /** Resolve media file IDs inside a folder (or '*' for current selection). */
     public function folderFileIds(string $folder): array {
-        if ($folder === '*') {
-            return array_values(array_unique(array_map(fn($row) => (int)$row['file_id'], $this->snapshot())));
-        }
         if ($folder === '' || strlen($folder) > 2000 || str_contains($folder, "\0") || str_contains($folder, '\\') || preg_match('~(^|/)(\.|\.\.)(/|$)~', $folder)) {
             throw new OCSBadRequestException('Ungültiger Ordnerpfad');
         }
-        $config = $this->settings->get();
-        $root = $this->root->getUserFolder($config['user_id']);
-        $trimmed = trim($folder, '/');
-        try {
-            $node = $trimmed === '' ? $root : $root->get($trimmed);
-        } catch (\OCP\Files\NotFoundException|\OCP\Files\NotPermittedException) {
-            throw new OCSBadRequestException('Ordner nicht verfügbar');
+        // The file list also shows parents of selected folders. Reset only the files
+        // counted in this view, never an unselected sibling or an excluded subtree.
+        $path=$folder==='*'?'':trim($folder,'/');
+        $ids=[];
+        foreach($this->selection(false) as $item){
+            if($path===''||str_starts_with($item['path'],$path.'/'))$ids[]=$item['file_id'];
         }
-        if (!$node instanceof Folder || !$node->isReadable()) {
-            throw new OCSBadRequestException('Ordner nicht verfügbar');
-        }
-        $ids = [];$requested = $trimmed === '' ? '' : '/' . $trimmed;
-        // An explicitly requested folder wins over an exclusion around it; mounts below it do not.
-        foreach ($this->locations($root, $node, $requested) as $scope) {
-            $internal = $scope['path'];$userPrefix = $scope['user_path'];
-            $prefix = $this->escaped($internal === '' ? '' : $internal . '/') . '%';
-            $sql = "SELECT DISTINCT f.fileid,f.path FROM *PREFIX*filecache f JOIN *PREFIX*mimetypes m ON m.id=f.mimetype WHERE f.storage=? AND f.path LIKE ? ESCAPE '!' AND (m.mimetype LIKE 'image/%' OR m.mimetype LIKE 'video/%')";
-            $result = $this->db->executeQuery($sql, [$scope['storage'], $prefix]);
-            try {
-                $internalPrefixLen = $internal === '' ? 0 : strlen($internal) + 1;
-                while ($row = $result->fetch()) {
-                    $rel = substr((string)$row['path'], $internalPrefixLen);
-                    $userPath = $userPrefix . '/' . ltrim($rel, '/');
-                    foreach ($config['exclude_folders'] as $exclude) {
-                        $ex = '/' . trim($exclude, '/');
-                        if ($ex !== '/' && $requested !== $ex && !str_starts_with($requested . '/', $ex . '/') && ($userPath === $ex || str_starts_with($userPath, $ex . '/'))) {
-                            continue 2;
-                        }
-                    }
-                    $ids[] = (int)$row['fileid'];
-                }
-            } finally {
-                $result->closeCursor();
-            }
-        }
-        return array_values(array_unique($ids));
+        if($path!==''&&!$ids)throw new OCSBadRequestException('Ordner außerhalb der Auswahl oder ohne Medien');
+        return $ids;
     }
 }

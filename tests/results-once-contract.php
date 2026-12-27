@@ -50,6 +50,16 @@ check($metadata->count($viewer)===1,'Results were copied into the viewer account
 check(($rows($inventory->page(0,'ocr'))[$photo->getId()]['analyzed_etag']??null)===null,'Stage completed without any result');
 check($rows($inventory->page(0,'embeddings',$space))[$photo->getId()]['embedding_etag']===$photo->getEtag(),'Owner vectors do not complete the viewer item');
 check($vectors->count($viewer)===0,'Vectors were copied into the viewer account');
+$session=Server::get(\OCP\IUserSession::class);$beforeUser=$session->getUser();$session->setUser($users->get($viewer));
+try{
+    $account=Server::get(\OCA\Nextgallery\Controller\AiAccountController::class);
+    $summary=$account->config()->getData();
+    check($summary['description_count']===0&&$summary['available']['descriptions']===2,'Shared results confused with own descriptions');
+    check($summary['reset_counts']['descriptions']===2&&$summary['reset_counts']['embeddings']===1,'Reset totals omit shared results or include excluded files');
+    $narrow=$account->saveConfig(['folders'=>['/Family/Excluded'],'exclude_folders'=>[]])->getData();
+    check($narrow['available']['descriptions']===1&&$narrow['reset_counts']['ocr']===1,'Old selection cached or own OCR outside selection lost');
+    $account->saveConfig(['folders'=>['/'],'exclude_folders'=>['/Family/Excluded']]);
+}finally{$session->setUser($beforeUser);}
 
 // One view per file: own stages first, the rest from the producer.
 $merged=$metadata->get($viewer,$second->getId());

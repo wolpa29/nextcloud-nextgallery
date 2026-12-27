@@ -302,6 +302,32 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(result['state'], 'deferred')
         self.assertEqual(result['published'], 1)
         self.assertEqual(len(publisher.sent), 1)
+    def test_publication_outage_preserves_current_result_and_defers_next_image(self):
+        publisher = Publisher()
+        self.source.items.append(p.Item('2','second.jpg','b','v1',100))
+        with patch.object(publisher,'send',side_effect=p.ServiceUnavailable('HTTP 503', 503)) as send:
+            result = self.run_pipeline(publisher=publisher)
+        self.assertEqual(send.call_count,1)
+        self.assertEqual(result['state'],'deferred')
+        self.assertEqual(result['stats'],{'done':1,'pending':1})
+        self.assertEqual(result['publish_errors'],1)
+        self.assertEqual(self.source.reads,1)
+        resumed = self.run_pipeline(publisher=publisher)
+        self.assertEqual((resumed['published'],resumed['processed']),(2,1))
+        self.assertEqual(self.source.reads,2)
+        self.assertEqual(len(publisher.sent),2)
+
+    def test_publication_failure_of_first_file_does_not_block_completed_siblings(self):
+        publisher=Publisher();sent=[];observed=[]
+        self.source.items.append(p.Item('2','second.jpg','b','v1',100))
+        def send(row):
+            if row['id']=='1':raise p.PipelineError('stale version')
+            sent.append(row['id'])
+        def observe(event,**fields):
+            if event=='file_finished':observed.append(list(sent))
+        with patch.object(publisher,'send',side_effect=send):
+            self.run_pipeline(publisher=publisher,observe=observe)
+        self.assertEqual(observed,[[],['2']])
     def test_publishing_is_idempotent(self):
         publisher = Publisher()
         self.run_pipeline(publisher=publisher)

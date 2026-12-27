@@ -9,7 +9,7 @@ use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http\DataResponse;
 use OCA\Nextgallery\AI\Service\{Settings,State};
 class AiAdminController extends Controller {
-    public function __construct(IRequest $request, private Settings $settings, private State $state, private IUserSession $session, private IGroupManager $groups, private IRootFolder $root, private ?\OCA\Nextgallery\AI\Service\Metadata $metadata = null, private ?\OCA\Nextgallery\AI\Service\Files $files = null, private ?\OCA\Nextgallery\AI\Service\ModelConnection $modelConnection = null, private ?\OCA\Nextgallery\AI\Service\Library $library = null, private ?\OCA\Nextgallery\AI\Service\Embeddings $embeddings = null, private ?\OCA\Nextgallery\AI\Service\EmbeddingClient $embeddingClient = null,private ?\OCA\Nextgallery\Service\SearchIndex $searchIndex=null) { parent::__construct('nextgallery',$request); }
+    public function __construct(IRequest $request, private Settings $settings, private State $state, private IUserSession $session, private IGroupManager $groups, private IRootFolder $root, private ?\OCA\Nextgallery\AI\Service\Metadata $metadata = null, private ?\OCA\Nextgallery\AI\Service\Files $files = null, private ?\OCA\Nextgallery\AI\Service\ModelConnection $modelConnection = null, private ?\OCA\Nextgallery\AI\Service\Library $library = null, private ?\OCA\Nextgallery\AI\Service\Embeddings $embeddings = null, private ?\OCA\Nextgallery\AI\Service\EmbeddingClient $embeddingClient = null,private ?\OCA\Nextgallery\Service\SearchIndex $searchIndex=null,private ?\OCA\Nextgallery\AI\Service\SharedResults $shared=null) { parent::__construct('nextgallery',$request); }
     private function admin(): bool { $uid=$this->session->getUser()?->getUID(); return $uid!==null && $this->groups->isAdmin($uid); }
     private function denied(): ?DataResponse {
         $uid=$this->session->getUser()?->getUID();
@@ -45,7 +45,7 @@ class AiAdminController extends Controller {
     }
     private function processing():\OCA\Nextgallery\AI\Service\ProcessingAdministration {
         if(!$this->embeddings)throw new \RuntimeException('Embedding storage unavailable');
-        return new \OCA\Nextgallery\AI\Service\ProcessingAdministration($this->settings,$this->state,$this->embeddings,$this->embeddingClient??new \OCA\Nextgallery\AI\Service\EmbeddingClient());
+        return new \OCA\Nextgallery\AI\Service\ProcessingAdministration($this->settings,$this->state,$this->embeddings,$this->embeddingClient??new \OCA\Nextgallery\AI\Service\EmbeddingClient(),$this->shared);
     }
     public function processingStatus():DataResponse {if($denied=$this->denied())return $denied;return new DataResponse($this->processing()->overview());}
     public function processingControl(string $action,string $kind='embeddings'):DataResponse {
@@ -123,8 +123,12 @@ class AiAdminController extends Controller {
     public function folders(string $path = '/'): DataResponse {
         if($denied=$this->denied())return $denied;
         if(str_contains($path,"\0") || str_contains($path,'\\') || preg_match('~(^|/)(\.|\.\.)(/|$)~',$path))return new DataResponse(['error'=>'Ungültiger Pfad'],400);
-        $home=$this->root->getUserFolder($this->settings->get()['user_id']);
-        $folder=$path==='/'?$home:$home->get(ltrim($path,'/'));
+        try {
+            $home=$this->root->getUserFolder($this->settings->get()['user_id']);
+            $folder=$path==='/'?$home:$home->get(ltrim($path,'/'));
+        } catch (\OCP\Files\NotFoundException|\OCP\Files\NotPermittedException $e) {
+            return new DataResponse(['error'=>'Ordner nicht verfügbar'],404);
+        }
         if(!$folder instanceof Folder || !$folder->isReadable())return new DataResponse(['error'=>'Ordner nicht verfügbar'],404);
         $rows=[];
         foreach($folder->getDirectoryListing() as $child){if($child instanceof Folder && $child->isReadable())$rows[]=['name'=>$child->getName(),'path'=>$home->getRelativePath($child->getPath())];}
@@ -176,11 +180,16 @@ class AiAdminController extends Controller {
     }
     public function saveAccount(string $user_id,array $config):DataResponse {
         if($denied=$this->denied())return $denied;
+        $lock=null;
         try{
-            $this->availableAccount($user_id);$state=$this->state->forUser($user_id);$status=$state->status();
-            if(($status['state']??'')==='running'||!empty($status['control']['requested']))return new DataResponse(['error'=>'Bitte zuerst die Verarbeitung dieses Benutzers pausieren.'],409);
+            $this->availableAccount($user_id);$state=$this->state->forUser($user_id);$state->initializePipelines();
+            $lock=fopen($state->directory().'/control.lock','c');
+            if(!$lock||!flock($lock,LOCK_EX))throw new \RuntimeException('Verarbeitungseinstellungen konnten nicht gesperrt werden');
+            $status=$state->status();
+            if(($status['state']??'')==='running'||!empty($status['control']['requested'])||!empty($status['control']['reset_requested']))return new DataResponse(['error'=>'Bitte zuerst die Verarbeitung dieses Benutzers pausieren.'],409);
             $value=$this->settings->saveAccount($user_id,$config,function(array $value){$home=$this->root->getUserFolder($value['user_id']);foreach(array_merge($value['folders'],$value['exclude_folders']) as $path){$node=$path==='/'?$home:$home->get(ltrim($path,'/'));if(!$node instanceof Folder||!$node->isReadable())throw new \OCP\Files\NotFoundException('Folder unavailable');}});
             $state->registerAccount();return new DataResponse($value);
         }catch(\OCP\AppFramework\OCS\OCSBadRequestException|\OCP\Files\NotFoundException|\OCP\Files\NotPermittedException $e){return new DataResponse(['error'=>'Benutzer, Ordner oder Zeitplan ungültig.'],400);}
+        finally{if($lock){flock($lock,LOCK_UN);fclose($lock);}}
     }
 }

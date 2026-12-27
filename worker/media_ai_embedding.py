@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 from contextlib import contextmanager
 import json
+import math
 import re
 import sqlite3
 import tempfile
@@ -51,6 +52,8 @@ class Client:
         if self.config.get('transport')=='lmstudio' and self.config['location']=='external':
             raise p.PipelineError('LM Studio: Bild-Embeddings über die Embedding-API nicht unterstützt. Multimodalen Dienst wählen.')
         info=self.call('info')
+        if not isinstance(info,dict):
+            raise p.PipelineError('Invalid embedding service response')
         custom=self.config['family']=='custom' and self.config['location']=='external'
         family=info.get('family')
         if (info.get('model')!=self.config['model'] or (not custom and family!=self.config['family'])
@@ -137,7 +140,8 @@ def shared_vectors(vectors, dimensions, video, frames):
     """Accept another account's vectors only in the exact shape this run would publish."""
     if not isinstance(vectors,list) or not 1<=len(vectors)<=(frames if video else 1):return None
     for i,frame in enumerate(vectors):
-        if (not isinstance(frame,dict) or frame.get('frame')!=i or isinstance(frame.get('seconds'),bool) or not isinstance(frame.get('seconds'),(int,float))
+        if (not isinstance(frame,dict) or type(frame.get('frame')) is not int or frame['frame']!=i
+            or type(frame.get('seconds')) not in (int,float) or not math.isfinite(frame['seconds'])
             or frame['seconds']<0 or not isinstance(frame.get('values'),list) or len(frame['values'])!=dimensions):return None
         try:frame['values']=vector(frame['values'])
         except (p.PipelineError,ValueError,TypeError):return None
@@ -187,12 +191,15 @@ def run(config, source, api, directory, observe, should_stop, retry_errors=False
             errors+=1;observe('embedding_error',path=item.path,file_id=item.locator,stage='embedding',error=str(error)[:300],level='error',embedding_stats=store.stats(space))
         def stage(item,vectors):
             if not source.unchanged(item):raise p.PipelineError('Media changed during embedding')
+            sha256=hashes.pop(item.key,None)
+            encoded=json.dumps(vectors)
             with store.db:
-                store.db.execute('UPDATE embeddings SET vectors=? WHERE id=? AND space=?',(json.dumps(vectors),item.key,space))
-                if item.key in hashes:
-                    sha256=hashes.pop(item.key)
-                    store.db.execute('INSERT OR REPLACE INTO content VALUES (?,?,?,?)',(sha256,space,json.dumps(vectors),time.time()))
-                    p.shared_call(shared,'put',item.locator,item.etag,sha256,'embedding',space,vectors)
+                store.db.execute('UPDATE embeddings SET vectors=? WHERE id=? AND space=?',(encoded,item.key,space))
+                if sha256 is not None:
+                    store.db.execute('INSERT OR REPLACE INTO content VALUES (?,?,?,?)',(sha256,space,encoded,time.time()))
+            # Keep the best-effort network call outside the queue transaction.
+            if sha256 is not None:
+                p.shared_call(shared,'put',item.locator,item.etag,sha256,'embedding',space,vectors)
         def reuse(item,sha256):
             """Publish vectors already computed for identical bytes; False means compute them."""
             vectors=store.cached(sha256,space)
@@ -260,8 +267,8 @@ def run(config, source, api, directory, observe, should_stop, retry_errors=False
                 except (p.PipelineError,ValueError,KeyError,TypeError,OSError) as error:fail(item,error)
         for item in items:
             if should_stop():break
-            row=store.db.execute('SELECT * FROM embeddings WHERE id=? AND space=?',(item.key,space)).fetchone()
-            if row['status']!='pending':continue
+            row=store.db.execute("SELECT vectors FROM embeddings WHERE id=? AND space=? AND status='pending'",(item.key,space)).fetchone()
+            if row is None:continue
             observe('stage_start',path=item.path,file_id=item.locator,stage='embedding')
             try:
                 vectors=json.loads(row['vectors']) if row['vectors'] else None

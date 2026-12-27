@@ -104,8 +104,20 @@ class NativeMediaTests(unittest.TestCase):
         item=p.Item('synthetic:1','image.jpg','1','v1',100,'image/jpeg')
         source,api=self.source(item,None)
         api.wire=lambda *a,**k:(b'incomplete',{'ETag':'"v1"'})
-        with self.assertRaisesRegex(p.PipelineError,'Incomplete source image'):
-            source.read(item,100)
+        for source.kind in ('embeddings','descriptions','ocr','faces'):
+            with self.subTest(kind=source.kind),self.assertRaisesRegex(p.PipelineError,'Incomplete source image'):
+                source.read(item,100)
+
+    def test_native_truncated_video_never_reaches_a_decoder(self):
+        item=p.Item('synthetic:1','video.mp4','1','v1',100,'video/mp4')
+        source,api=self.source(item,None)
+        api.headers={};api.ca_file=None
+        with tempfile.TemporaryDirectory() as temp:
+            for source.kind in ('embeddings','descriptions','audio'):
+                stream=io.BytesIO(b'incomplete');stream.headers={'ETag':'"v1"'}
+                with self.subTest(kind=source.kind),patch.object(p,'open_stream',return_value=stream):
+                    with self.assertRaisesRegex(p.PipelineError,'Incomplete source video'):
+                        source.download_to(item,Path(temp)/'source.mp4',100)
 
     def test_video_timeout_override_changes_only_timeout_not_sampling(self):
         for invalid in (0,-1,True,float('inf'),'600'):

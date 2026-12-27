@@ -14,9 +14,9 @@ class ProcessingAdministration {
   $db=new \SQLite3($file,$readOnly?SQLITE3_OPEN_READONLY:SQLITE3_OPEN_READWRITE);$db->enableExceptions(true);$db->busyTimeout(1000);return $db;
  }
  public function overview():array {
-  $pipelines=[];
+  $pipelines=[];$ids=$this->ids();
   foreach(State::PIPELINES as $kind){
-   $rows=[];foreach($this->ids() as $uid){$s=$this->state->forUser($uid)->forPipeline($kind)->status();$rows[]=['user_id'=>$uid,'state'=>$s['state'],'requested'=>!empty($s['control']['requested']),'paused'=>!empty($s['control']['paused']),'kind'=>$kind];}
+   $rows=[];foreach($ids as $uid){$s=$this->state->forUser($uid)->forPipeline($kind)->status();$rows[]=['user_id'=>$uid,'state'=>$s['state'],'requested'=>!empty($s['control']['requested']),'paused'=>!empty($s['control']['paused']),'kind'=>$kind];}
    $pipelines[$kind]=['paused'=>$this->state->processingPaused($kind),'running'=>$this->state->anyRunning($kind),'accounts'=>$rows];
   }
   return $pipelines['embeddings']+['pipelines'=>$pipelines];
@@ -68,30 +68,33 @@ class ProcessingAdministration {
   if(empty($result['ready']))$result['message']=$result['reason'];
   return $result;
  }
- private function changeId():string {
+ private function changeId(array $target):string {
   $counts=[];foreach($this->ids() as $uid){$n=0;$db=$this->cache($uid);if($db){try{$n=$db->querySingle('SELECT COUNT(*) FROM embeddings');}finally{$db->close();}}$counts[$uid]=[$this->vectors->count($uid),$n];}ksort($counts);
-  return hash('sha256',Settings::embeddingSignature($this->settings->get()).json_encode($counts,JSON_THROW_ON_ERROR));
+  return hash('sha256',Settings::embeddingSignature($this->settings->get()).Settings::embeddingSignature($target).json_encode($counts,JSON_THROW_ON_ERROR));
  }
  public function preview(array $config):array {
   $match=$this->compatible($config);$files=0;foreach($this->vectors->accounts() as $uid)$files+=$this->vectors->count($uid);
-  return ['config_id'=>$this->changeId(),'files'=>$files,'accounts'=>count($this->vectors->accounts())]+$match;
+  $target=['user_id'=>$this->settings->get()['user_id'],'embedding'=>$this->settings->probeEmbedding($config)];
+  return ['config_id'=>$this->changeId($target),'files'=>$files,'accounts'=>count($this->vectors->accounts())]+$match;
  }
  public function save(array $config,string $confirmation,string $mode,bool $rebuild):array {
   $settingsLock=fopen($this->state->rootDirectory().'/settings.lock','c');
   if(!$settingsLock||!flock($settingsLock,LOCK_EX))throw new \RuntimeException('Einstellungen sind gesperrt');
-  $locks=[];
+  $locks=[];$queued=0;
   try{
    $previous=$this->settings->get();$candidate=$this->candidate($config);
    $kinds=self::changedPipelines($previous,$candidate,$config);
    foreach($kinds as $kind){$locks[]=$this->state->globalLock(true,$kind);if($this->state->anyRunning($kind))throw new OCSBadRequestException('Bitte die betroffene Verarbeitung pausieren und das Ende der aktuellen Datei abwarten.');}
    if(!in_array('embeddings',$kinds,true)){$this->settings->save($config);return ['changed'=>false,'mode'=>$mode,'rebuild_queued'=>0];}
-   foreach($this->ids() as $uid)if(!empty($this->state->forUser($uid)->forPipeline('embeddings')->control()['reset_requested']))throw new OCSBadRequestException('Bitte zuerst die angeforderten Datenlöschungen abschließen lassen.');
+   // The vector table is one source of account IDs. Keep this list through resetAll().
+   $ids=$this->ids();
+   foreach($ids as $uid)if(!empty($this->state->forUser($uid)->forPipeline('embeddings')->control()['reset_requested']))throw new OCSBadRequestException('Bitte zuerst die angeforderten Datenlöschungen abschließen lassen.');
    $changed=Settings::embeddingSignature($previous)!==Settings::embeddingSignature($candidate);
    $affected=$this->vectors->accounts();$cached=false;
-   foreach($this->ids() as $uid){$db=$this->cache($uid);if(!$db)continue;try{if($db->querySingle('SELECT COUNT(*) FROM embeddings')>0){$cached=true;$affected[]=$uid;}}finally{$db->close();}}
+   foreach($ids as $uid){$db=$this->cache($uid);if(!$db)continue;try{if($db->querySingle('SELECT COUNT(*) FROM embeddings')>0){$cached=true;$affected[]=$uid;}}finally{$db->close();}}
    $affected=array_values(array_unique($affected));
    if($changed&&($affected||$cached)){
-    if(!hash_equals($this->changeId(),$confirmation)||!in_array($mode,['reset','keep','defer'],true))throw new OCSBadRequestException('Modellwechsel bitte erneut bestätigen.');
+    if(!hash_equals($this->changeId($candidate),$confirmation)||!in_array($mode,['reset','keep','defer'],true))throw new OCSBadRequestException('Modellwechsel bitte erneut bestätigen.');
     $match=$mode!=='reset'?$this->compatible($config):[];
     if($mode==='keep'&&empty($match['compatible']))throw new OCSBadRequestException($match['reason']);
     // A service that is not running yet (e.g. Gemma before installation) cannot be compared; the worker compares on its next run.
@@ -99,20 +102,32 @@ class ProcessingAdministration {
     // No worker or HTTP start can pass the global gate during cache/DB/config changes.
     if($mode==='reset'){
      $wasPaused=$this->state->processingPaused('embeddings');$this->state->setProcessingPaused(true,'embeddings');
-     foreach($this->ids() as $uid){$db=$this->cache($uid);if(!$db)continue;try{$db->exec('BEGIN IMMEDIATE');$db->exec('DELETE FROM embeddings');$db->exec('COMMIT');}finally{$db->close();}}
+     foreach($ids as $uid){
+      $db=$this->cache($uid);if(!$db)continue;
+      try{
+       $db->exec('BEGIN IMMEDIATE');$db->exec('DELETE FROM embeddings');
+       // Newer workers keep a second copy keyed by source bytes for moved files.
+       if($db->querySingle("SELECT 1 FROM sqlite_master WHERE type='table' AND name='content'"))$db->exec('DELETE FROM content');
+       $db->exec('COMMIT');
+      }finally{$db->close();}
+     }
      $this->vectors->resetAll();$this->shared?->forgetKind('embedding');
     }
     $this->settings->save($config);
-    foreach($this->ids() as $uid){
+    foreach($ids as $uid){
      $own=$this->state->forUser($uid)->forPipeline('embeddings');$own->atomic('embedding-rebuild.json',$mode==='keep'?['required'=>false,'approved'=>true,'signature'=>Settings::embeddingSignature($this->settings->forUser($uid)->get()),'approved_space'=>$match['space']]:($mode==='defer'?['required'=>false,'approved'=>false,'deferred'=>true,'updated_at'=>time()]:[]));
      if($mode==='reset'){$c=$own->control();$c['paused']=true;$c['requested']=false;unset($c['retry_errors']);$own->atomic('control.json',$c);$s=$own->status();$s['stats']=$s['embedding_stats']=['done'=>0,'pending'=>0,'error'=>0];$s['last_run']=null;$s['current']=null;$s['state']='paused';unset($s['embedding_space']);$own->atomic('status.json',$s);$own->atomic('embedding-cache-reset.json',['revision'=>bin2hex(random_bytes(12))]);}
      if($mode==='reset'&&in_array($uid,$affected,true)&&$rebuild&&$candidate['embedding']['enabled']){
+      // Files shared by a deleted producer may still have its vectors. Never
+      // re-register that account as a worker destination.
+      if(!\OCP\Server::get(\OCP\IUserManager::class)->userExists($uid))continue;
       $own->registerAccount();$control=$own->control();$control['paused']=false;$control['requested']=true;$control['run_kind']='embeddings';$control['request_id']=bin2hex(random_bytes(12));$control['updated_at']=time();unset($control['retry_errors']);$own->atomic('control.json',$control);
+      $queued++;
      }
     }
-    if($mode==='reset')$this->state->setProcessingPaused($rebuild&&$candidate['embedding']['enabled']?false:$wasPaused,'embeddings');
+    if($mode==='reset')$this->state->setProcessingPaused($queued>0?false:$wasPaused,'embeddings');
    }else{$this->settings->save($config);}
-   return ['changed'=>$changed,'mode'=>$mode,'rebuild_queued'=>$changed&&$mode==='reset'&&$rebuild&&$candidate['embedding']['enabled']?count($affected):0];
+   return ['changed'=>$changed,'mode'=>$mode,'rebuild_queued'=>$queued];
   }finally{State::releaseLock($locks);flock($settingsLock,LOCK_UN);fclose($settingsLock);}
  }
 }

@@ -29,6 +29,36 @@ class ResultRelease {
   return array_values(array_unique($ids));
  }
 
+ /**
+  * A reset covers the selection plus files this account processed earlier. Count
+  * each file once per stage even when multiple producers stored a result. Read the
+  * metadata once for the reset, the producer totals and the current selection.
+  * @param array<int,string> $versions selected file IDs mapped to current ETags
+  */
+ public function counts(string $uid,array $versions):array {
+  $reset=['metadata'=>0,'descriptions'=>0,'ocr'=>0,'audio'=>0,'embeddings'=>0];
+  $own=['metadata'=>0,'descriptions'=>0,'ocr'=>0,'audio'=>0];
+  $available=['files'=>count($versions),'descriptions'=>0,'ocr'=>0,'audio'=>0];
+  foreach(array_chunk($this->accountFiles($uid,array_keys($versions)),500) as $chunk){
+   $seen=[];$ready=[];
+   foreach($this->metadata->stageRows($chunk) as $row){
+    $id=$row['file_id'];
+    if($row['user_id']===$uid)$own['metadata']++;
+    foreach($row['stages'] as $stage=>$etag){
+     if($row['user_id']===$uid)$own[$stage]++;
+     if(!isset($seen[$id][$stage])){$seen[$id][$stage]=true;$reset[$stage]++;}
+     if(isset($versions[$id])&&$versions[$id]===$etag&&!isset($ready[$id][$stage])){
+      $ready[$id][$stage]=true;$available[$stage]++;
+     }
+    }
+   }
+   $reset['metadata']+=count($seen);
+   $r=$this->db->executeQuery('SELECT COUNT(DISTINCT file_id) FROM *PREFIX*nextgallery_ai_vectors WHERE file_id IN ('.implode(',',array_fill(0,count($chunk),'?')).')',$chunk);
+   try{$reset['embeddings']+=(int)$r->fetchOne();}finally{$r->closeCursor();}
+  }
+  return ['own'=>$own,'available'=>$available,'reset_counts'=>$reset];
+ }
+
  /** @return array{deleted:int,kept:int} counted per file and stage */
  public function release(string $uid,array $fileIds,array $stages):array {
   $fileIds=array_values(array_unique(array_filter(array_map('intval',$fileIds),fn($id)=>$id>0)));
@@ -43,7 +73,7 @@ class ResultRelease {
     foreach($with as $id){
      $others=array_diff(array_keys($readers[$id]['paths']??[]),[$uid]);
      $asked=array_merge($requested[$id]??[],[$uid]);
-     if(!array_diff($others,$asked))$delete[]=$id;
+     if(empty($readers[$id]['incomplete'])&&!array_diff($others,$asked))$delete[]=$id;
      else{$this->request($id,$stage,$uid);$result['kept']++;}
     }
     $this->delete($delete,$stage);$result['deleted']+=count($delete);
@@ -58,7 +88,7 @@ class ResultRelease {
   $own=$this->accountFiles($uid,[]);
   foreach(array_chunk($own,500) as $chunk){
    $readers=$this->access->readers($chunk);$orphans=[];
-   foreach($chunk as $id)if(!array_diff(array_keys($readers[$id]['paths']??[]),[$uid]))$orphans[]=$id;
+   foreach($chunk as $id)if(empty($readers[$id]['incomplete'])&&!array_diff(array_keys($readers[$id]['paths']??[]),[$uid]))$orphans[]=$id;
    if(!$orphans)continue;
    foreach(self::STAGES as $stage)$this->delete($orphans,$stage,$uid);
   }
@@ -73,7 +103,7 @@ class ResultRelease {
   foreach($pending as $stage=>$ids)foreach(array_chunk($ids,500) as $chunk){
    if(!in_array($stage,self::STAGES,true))continue;
    $readers=$this->access->readers($chunk);$requested=$this->requests($chunk,$stage);$delete=[];
-   foreach($chunk as $id)if(!array_diff(array_keys($readers[$id]['paths']??[]),$requested[$id]??[]))$delete[]=$id;
+   foreach($chunk as $id)if(empty($readers[$id]['incomplete'])&&!array_diff(array_keys($readers[$id]['paths']??[]),$requested[$id]??[]))$delete[]=$id;
    $this->delete($delete,$stage);
   }
  }
@@ -92,8 +122,7 @@ class ResultRelease {
  /** @return array<int,array<string,true>> stages with any stored result, per file */
  private function present(array $ids):array {
   $result=array_fill_keys($ids,[]);$marks=implode(',',array_fill(0,count($ids),'?'));
-  $r=$this->db->executeQuery('SELECT file_id,etag,metadata_json FROM *PREFIX*nextgallery_ai_meta WHERE file_id IN ('.$marks.')',$ids);
-  try{while($row=$r->fetch())foreach(Metadata::stages($row) as $stage=>$etag)$result[(int)$row['file_id']][$stage]=true;}finally{$r->closeCursor();}
+  foreach($this->metadata->stageRows($ids) as $row)foreach($row['stages'] as $stage=>$etag)$result[$row['file_id']][$stage]=true;
   $r=$this->db->executeQuery('SELECT DISTINCT file_id FROM *PREFIX*nextgallery_ai_vectors WHERE file_id IN ('.$marks.')',$ids);
   try{while($row=$r->fetch())$result[(int)$row['file_id']]['embeddings']=true;}finally{$r->closeCursor();}
   return $result;

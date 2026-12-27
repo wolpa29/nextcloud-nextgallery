@@ -20,7 +20,27 @@ class StreamLoop(StreamFailure):
 
 
 class StreamServerFailure(StreamFailure):
-    pass
+    def __init__(self, response, input_error):
+        super().__init__('Modellserver meldet einen Fehler bei der Inferenz.', response)
+        self.input_error = input_error
+
+
+def check_server_error(event, response=None):
+    """Classify server failures without logging raw errors, credentials or prompts."""
+    error = event.get('error')
+    if error is None:
+        return
+    details = error if isinstance(error, dict) else {}
+    code = details.get('code')
+    message = details.get('message') or (error if isinstance(error, str) else event.get('message'))
+    message = message if isinstance(message, str) else ''
+    if code in ('service_unavailable', 'model_not_loaded', 'model_not_found') or re.search(
+            r'\bfetch failed\b|\bterminated\s*$|\bmodel (?:is )?(?:not loaded|unloaded|unavailable|crashed)\b',
+            message, re.I):
+        raise ServiceUnavailable('Modellserver oder Inferenzdienst nicht verfügbar. Geladenes Modell und Verbindung prüfen.')
+    input_error = code in ('input_error', 'context_length_exceeded') or bool(re.search(
+        r'\bcontext (?:length|window|limit|overflow|exceeded)|\b(?:invalid|unsupported) image\b', message, re.I))
+    raise StreamServerFailure(response, input_error)
 
 
 class RepetitionGuard:
@@ -152,8 +172,9 @@ def chat_stream(open_response, url, payload, headers, timeout, repetitions=5, nu
             if len(wire) > 2 * 1024 * 1024:
                 raise StreamFailure('Nicht gestreamte Modellantwort zu gross.')
             result = json.loads(wire)
-            result['streamed'] = False
             if not isinstance(result, dict): raise StreamFailure('Ungueltiges Modellantwort-Objekt.')
+            check_server_error(result)
+            result['streamed'] = False
             choices = result.get('choices') or [{}]
             if not isinstance(choices, list) or not isinstance(choices[0], dict):
                 raise StreamFailure('Ungueltige Modellantwort-Auswahl.', result)
@@ -196,9 +217,7 @@ def chat_stream(open_response, url, payload, headers, timeout, repetitions=5, nu
             event = json.loads(data)
             if not isinstance(event, dict): raise StreamFailure('Ungueltiges Modellstream-Objekt.', assembled())
             if 'error' in event:
-                if isinstance(event['error'], dict) and event['error'].get('code') == 'service_unavailable':
-                    raise ServiceUnavailable('LM Studio ist nicht erreichbar oder die Verbindung wurde unterbrochen.')
-                raise StreamServerFailure('Modellserver meldet einen Stream-Fehler.', assembled())
+                check_server_error(event, assembled())
             if isinstance(event.get('usage'), dict):
                 usage = event['usage']
             choices = event.get('choices') or []

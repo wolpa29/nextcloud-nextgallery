@@ -23,7 +23,7 @@ const server=http.createServer(async(req,res)=>{
  }
  if(path.endsWith('/processing')){res.end(JSON.stringify({paused:false,running:false,accounts:[]}));return;}
  if(path.endsWith('/status')){res.end(JSON.stringify({online:true,state:'paused'}));return;}
- if(path.endsWith('/faces-status')){res.end(JSON.stringify({installed:false}));return;}
+ if(path.endsWith('/faces-status')||path.endsWith('/audio-status')){res.end(JSON.stringify({installed:false}));return;}
  if(path==='/favicon.ico'){res.writeHead(404);res.end('{}');return;}
  unexpected.push(path);res.writeHead(404);res.end('{}');
 });

@@ -25,15 +25,22 @@ class FileAccess {
  /**
   * Per file, every account that can open it, with its path relative to that account's Files
   * ('/Familienfotos/a.jpg') and the current ETag.
-  * @return array<int,array{etag:string,paths:array<string,string>}>
+  * A failed lookup leaves the set of readers incomplete. Deletion must then wait.
+  * @return array<int,array{etag:string,paths:array<string,string>,incomplete?:bool}>
   */
  public function readers(array $fileIds):array {
   $locations=$this->locations($fileIds);$byStorage=[];$result=[];
   foreach($locations as $id=>$location){$byStorage[$location['storage']][$id]=$location['path'];$result[$id]=['etag'=>$location['etag'],'paths'=>[]];}
   foreach($byStorage as $storage=>$files){
-   try{$mounts=$this->mounts->getMountsForStorageId($storage);}catch(\Throwable){continue;}
+   try{$mounts=$this->mounts->getMountsForStorageId($storage);}catch(\Throwable){
+    foreach($files as $id=>$path)$result[$id]['incomplete']=true;
+    continue;
+   }
    foreach($mounts as $mount){
-    try{$uid=$mount->getUser()->getUID();}catch(\Throwable){continue;}
+    try{$uid=$mount->getUser()->getUID();}catch(\Throwable){
+     foreach($files as $id=>$path)$result[$id]['incomplete']=true;
+     continue;
+    }
     $root=trim($mount->getRootInternalPath(),'/');$prefix=$root===''?'':$root.'/';
     // Mount points look like /uid/ (home) or /uid/files/Familienfotos/; others are not in Files.
     $home='/'.$uid.'/files';$point=rtrim($mount->getMountPoint(),'/');$isHome=$point==='/'.$uid;

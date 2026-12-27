@@ -26,6 +26,7 @@ jobs:
       - run: php tests/dates.php && php -d zend.assertions=1 -d assert.exception=1 tests/ai-migration.php
       - run: php tests/capabilities-contract.php
       - run: php tests/audio-contract.php
+      - run: php tests/processing-audit.php
       - run: for file in pipeline/tests/php_*.php; do php "$file"; done
   browser:
     runs-on: ubuntu-latest

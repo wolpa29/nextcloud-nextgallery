@@ -60,7 +60,7 @@ class Settings {
     public function saveAccount(string $uid,array $value,?callable $validateFolders=null):array {
         $result=$this->forUser($uid)->get();
         foreach(['enabled','folders','exclude_folders','folder_stages','schedule_time','timezone','faces_filters'] as $key)if(array_key_exists($key,$value))$result[$key]=$value[$key];
-        if(!is_bool($result['enabled'])||!is_string($result['schedule_time'])||!is_string($result['timezone'])||!preg_match('/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/D',$result['schedule_time'])||!in_array($result['timezone'],\DateTimeZone::listIdentifiers(),true))throw new OCSBadRequestException('Zeitplan ungültig');
+        if(!is_bool($result['enabled'])||!is_string($result['schedule_time'])||!is_string($result['timezone'])||!preg_match('/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/D',$result['schedule_time'])||!self::validTimezone($result['timezone']))throw new OCSBadRequestException('Zeitplan ungültig');
         $result['folders']=$this->paths($result['folders']);$result['exclude_folders']=$this->paths($result['exclude_folders']);
         if(!$result['folders'])throw new OCSBadRequestException('Mindestens einen Ordner auswählen');
         $result['folder_stages']=self::folderStages($result['folder_stages'],$result['folders']);
@@ -237,7 +237,10 @@ class Settings {
         foreach($config['folders'] as $folder)if(($folder==='/'||$path===$folder||str_starts_with($path,$folder.'/'))&&($best===null||strlen($folder)>strlen($best)))$best=$folder;
         return $best===null?[]:($config['folder_stages'][$best]??self::DEFAULT_STAGES);
     }
-    public static function endpoint(string $value): string {
+    public static function endpoint(mixed $value): string {
+        if (!is_string($value) || preg_match('/[\x00-\x20\x7f]/', $value) || str_contains($value, '\\')) {
+            throw new OCSBadRequestException('API-Adresse muss eine HTTP(S)-URL ohne Passwort sein');
+        }
         $parts = parse_url($value);
         if (!$parts || !isset($parts['host']) || !in_array($parts['scheme'] ?? '', ['http', 'https'], true)
             || isset($parts['user']) || isset($parts['pass']) || isset($parts['query']) || isset($parts['fragment']) || strlen($value) > 2000) {
@@ -250,14 +253,21 @@ class Settings {
         if (!is_int($value) || $value < $min || $value > $max) { throw new OCSBadRequestException("Ungültiger Wert für $name"); }
         return $value;
     }
+    private static function validTimezone(mixed $value):bool {
+        // Keep aliases used by existing installations, including Etc/UTC.
+        return in_array($value,\DateTimeZone::listIdentifiers(\DateTimeZone::ALL_WITH_BC),true);
+    }
     public function save(array $value, ?callable $validateFolders = null, bool $persist = true): array {
         $result = $this->defaults();
         if (!is_bool($value['enabled'] ?? null) || !is_string($value['user_id'] ?? null)
             || !preg_match('/^[^\/\\\\\x00]{1,64}$/uD', $value['user_id'])
-            || !preg_match('/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/D', $value['schedule_time'] ?? '')) {
+            || !is_string($value['schedule_time'] ?? null)
+            || !preg_match('/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/D', $value['schedule_time'])) {
             throw new OCSBadRequestException('Benutzer, Zeitplan oder Aktivierung ungültig');
         }
-        try { new \DateTimeZone($value['timezone'] ?? ''); } catch (\Exception $e) { throw new OCSBadRequestException('Zeitzone ungültig'); }
+        if (!self::validTimezone($value['timezone'] ?? null)) {
+            throw new OCSBadRequestException('Zeitzone ungültig');
+        }
         foreach (['enabled','user_id','schedule_time','timezone'] as $key) { $result[$key] = $value[$key]; }
         $result['folders'] = $this->paths($value['folders'] ?? []);
         $result['exclude_folders'] = $this->paths($value['exclude_folders'] ?? []);

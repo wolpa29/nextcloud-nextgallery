@@ -6,12 +6,15 @@ import net from 'node:net';
 
 test('SDK service outages are classified without exposing endpoint or credentials', () => {
   for (const error of [{code:'ECONNREFUSED',message:'secret-token at private-host'},
-    {cause:{code:'ENETUNREACH'}},{message:'WebSocket connection closed'}, {message:'Websocket timed out'}]) {
+    {cause:{code:'ENETUNREACH'}},{message:'WebSocket connection closed'}, {message:'Websocket timed out'},
+    Error('terminated'), {cause:Error('Engine protocol predict request failed: fetch failed')},
+    Error('Model is not loaded')]) {
     const failure=requestFailure(error);
     assert.equal(failure.code,'service_unavailable');
     assert.doesNotMatch(JSON.stringify(failure),/secret-token|private-host/);
   }
-  assert.equal(requestFailure(Error('context exceeded')).code,'inference_error');
+  assert.equal(requestFailure(Error('context exceeded')).code,'input_error');
+  assert.equal(requestFailure(Error('unknown error')).code,'inference_error');
 });
 
 test('real SDK connection refusal produces an unavailable event', async () => {

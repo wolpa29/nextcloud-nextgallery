@@ -1,6 +1,8 @@
 // Synthetic browser regression for activity, saved counts, timing and batches.
 
 import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
 import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import http from 'node:http';
@@ -63,21 +65,25 @@ const fixtureHtml = `<!DOCTYPE html>
 </html>`;
 
 
-let version='0.4.15';const oldCode=await readFile('artifacts/activity-cache-fix/ai-user-old.js','utf8');
-const live=JSON.parse(await readFile('artifacts/activity-cache-fix/live-template-verification.json','utf8'));
-const hashes={'0.4.15':live.old_js_hash+'-1','0.4.16':live.new_js_hash+'-1'};const requested=[];
+// Replay the historical client from the repository if the archived live capture is absent.
+const capture=existsSync(outDir+'/ai-user-old.js')&&existsSync(outDir+'/live-template-verification.json');
+const oldCode=capture?await readFile(outDir+'/ai-user-old.js','utf8'):execFileSync('git',['show','79174a0:js/ai-user.js'],{encoding:'utf8'});
+const digest=code=>createHash('sha256').update(code).digest('hex').slice(0,12);
+const live=capture?JSON.parse(await readFile(outDir+'/live-template-verification.json','utf8')):null;
+let version='old';
+const hashes={old:live?.old_js_hash||digest(oldCode),current:digest(await readFile('js/ai-user.js'))};const requested=[];
 const config={description_count:0,ocr_count:0,embedding_count:14176,embedding_current_count:4610,analysis_enabled:true,ocr_enabled:true,embedding_enabled:true,folders:['/'],exclude_folders:[],schedule:{enabled:false,time:'03:00',timezone:'Europe/Vienna'}};
 const status={server_time:Date.now()/1000,online:true,state:'running',control:{paused:false},pipelines:Object.fromEntries(['descriptions','ocr','embeddings'].map(kind=>[kind,{online:true,state:'running',stats:{done:4610,pending:20002,error:24},control:{paused:false},current:{path:'Synthetic/batch.png',started_at:Date.now()/1000-10}}]))};
 const server=http.createServer(async(req,res)=>{const url=new URL(req.url,'http://localhost');
  if(url.pathname==='/'){res.setHeader('Cache-Control','no-store');res.setHeader('Content-Type','text/html');return res.end(fixtureHtml.replace(/(src|href)="\/(js|css)\/([^"?]+)"/g,`$1="/$2/$3?v=${hashes[version]}"`));}
  if(url.pathname.startsWith('/apps/nextgallery/ai/account/')){const end=url.pathname.split('/').pop();res.setHeader('Content-Type','application/json');return res.end(JSON.stringify(end==='config'?config:end==='status'?status:end==='logs'?{entries:[],cursor:null}:{}));}
- if(url.pathname.startsWith('/js/')||url.pathname.startsWith('/css/')){requested.push(url.pathname+url.search);res.setHeader('Cache-Control','public,max-age=15778463');res.setHeader('Content-Type',url.pathname.endsWith('.js')?'application/javascript':'text/css');return res.end(url.pathname==='/js/ai-user.js'&&url.searchParams.get('v')===hashes['0.4.15']?oldCode:await readFile('.'+url.pathname));}
+ if(url.pathname.startsWith('/js/')||url.pathname.startsWith('/css/')){requested.push(url.pathname+url.search);res.setHeader('Cache-Control','public,max-age=15778463');res.setHeader('Content-Type',url.pathname.endsWith('.js')?'application/javascript':'text/css');return res.end(url.pathname==='/js/ai-user.js'&&url.searchParams.get('v')===hashes.old?oldCode:await readFile('.'+url.pathname));}
  res.writeHead(404);res.end();
 });
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const browser=await chromium.launch({headless:true,executablePath:'/usr/bin/google-chrome'});const page=await browser.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
 try{const origin=`http://127.0.0.1:${server.address().port}`;await page.goto(origin);await page.waitForFunction(()=>document.querySelector('#mai-vector-count').textContent.replace(/\D/g,'')==='14176');
- version='0.4.16';await page.reload();await page.waitForFunction(()=>document.querySelector('#mai-vector-count').textContent.replace(/\D/g,'')==='4610');
- assert(requested.includes('/js/ai-user.js?v='+hashes['0.4.15']));assert(requested.includes('/js/ai-user.js?v='+hashes['0.4.16']));assert(await page.locator('#mai-vector-progress button').count()===1);assert((await page.locator('#mai-embedding-current small').textContent()).includes('Laufzeit'));assert.equal(errors.length,0);
- const result={old_display:14176,new_display:4610,ordinary_reload:true,same_browser_context:true,cache_max_age:15778463,old_hash:hashes['0.4.15'],new_hash:hashes['0.4.16'],errors};await writeFile(outDir+'/browser-cache-regression.json',JSON.stringify(result,null,2));console.log(JSON.stringify(result));
+ version='current';await page.reload();await page.waitForFunction(()=>document.querySelector('#mai-vector-count').textContent.replace(/\D/g,'')==='4610');
+ assert(requested.includes('/js/ai-user.js?v='+hashes.old));assert(requested.includes('/js/ai-user.js?v='+hashes.current));assert(await page.locator('#mai-vector-progress button').count()===1);assert((await page.locator('#mai-embedding-current small').textContent()).includes('Laufzeit'));assert.equal(errors.length,0);
+ const result={old_display:14176,new_display:4610,ordinary_reload:true,same_browser_context:true,cache_max_age:15778463,old_hash:hashes.old,new_hash:hashes.current,errors};await writeFile(outDir+'/browser-cache-regression.json',JSON.stringify(result,null,2));console.log(JSON.stringify(result));
 }finally{await browser.close();server.close();}

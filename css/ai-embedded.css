@@ -25,3 +25,15 @@ body>header,body>#header,body>#skip-to-content,body>footer{display:none!importan
  .mai-shell[data-embedded="true"] #app-navigation.mai-navigation .mai-gallery-link{margin:0;min-height:40px;padding:8px 14px;border-radius:20px}
  .mai-shell[data-embedded="true"] #app-content.mai-app-content{flex:1;min-height:0;width:100%}
 }
+
+/* Compact navigation leaves room for settings and forms in the gallery frame. */
+@media(max-width:850px){
+ .mai-shell[data-embedded="true"] #app-navigation.mai-navigation{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 12px;max-height:55%;overflow-y:auto}
+ .mai-shell[data-embedded="true"] #app-navigation.mai-navigation .mai-nav-brand{display:none}
+ .mai-shell[data-embedded="true"] #app-navigation.mai-navigation .mai-nav-header{margin:0}
+ .mai-shell[data-embedded="true"] #app-navigation.mai-navigation :is(.mai-gallery-link,#mai-nav-toggle){margin:0;min-height:44px;padding:8px 10px;font-size:13px;border-radius:22px}
+ .mai-shell[data-embedded="true"] #app-navigation.mai-navigation #mai-nav-toggle{background:var(--ng-selected);color:var(--ng-on-selected);border:0}
+ .mai-shell[data-embedded="true"] #app-navigation.mai-navigation .mai-nav-links{width:100%;margin:0;overflow-wrap:anywhere}
+ .mai-shell[data-embedded="true"] #app-navigation.mai-navigation .mai-nav-links a{padding:8px;gap:6px}
+ .mai-shell[data-embedded="true"] #app-navigation.mai-navigation:has([data-nav-target=mai-settings]) :is(.mai-nav-header,.mai-nav-links){display:none}
+}

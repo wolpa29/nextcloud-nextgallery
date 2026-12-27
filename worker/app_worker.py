@@ -155,13 +155,16 @@ class NativeSource:
         wire,headers=self.api.wire('image?'+urllib.parse.urlencode({'file_id':item.locator,'etag':item.etag,'kind':self.kind}),maximum=maximum)
         returned=p.etag(next((v for k,v in headers.items() if k.lower()=='etag'),''))
         if returned != item.etag: raise p.PipelineError('Image changed while downloading')
-        if self.kind == 'embeddings' and len(wire) != item.size: raise p.PipelineError('Incomplete source image download; retry this file')
+        if len(wire) != item.size: raise p.PipelineError('Incomplete source image download; retry this file')
         return wire
     def download_to(self,item,destination,maximum):
         url=self.api.url+'image?'+urllib.parse.urlencode({'file_id':item.locator,'etag':item.etag,'kind':self.kind})
         with p.open_stream(url,'GET',None,self.api.headers,timeout=120,ca_file=self.api.ca_file) as stream:
             if p.etag(stream.headers.get('ETag','')) != item.etag: raise p.PipelineError('Media changed while downloading')
-            return p.copy_media(stream,destination,maximum)
+            digest=p.copy_media(stream,destination,maximum)
+            if Path(destination).stat().st_size != item.size:
+                raise p.PipelineError('Incomplete source video download; retry this file')
+            return digest
     def unchanged(self,item): return self.api.call('resolve?file_id='+item.locator)['etag']==item.etag
 
     @contextmanager
@@ -264,7 +267,10 @@ class Reporter:
             fcntl.flock(stream,fcntl.LOCK_EX);stream.write(json.dumps(row,ensure_ascii=False)+'\n')
         changes={}
         if 'stats' in fields:
-            changes['stats']=fields['stats'];changes['analysis_stats']=fields['stats']
+            changes['stats']=fields['stats']
+            if self.kind in ('faces','audio'):
+                changes[self.kind+'_stats']=fields['stats']
+            else:changes['analysis_stats']=fields['stats']
             if self.kind=='ocr':changes['ocr_stats']=fields['stats']
         if 'embedding_stats' in fields:
             changes['embedding_stats']=fields['embedding_stats']
@@ -339,6 +345,7 @@ def reset_ai(api,directory,reporter,control):
             current['reset_requested']=False;atomic(lane_file(directory,'control.json',lane),current)
     fields={'analysis_stats':{}} if kind in ('descriptions','ocr') else {'embedding_stats':{}} if kind=='embeddings' else {'analysis_stats':{},'embedding_stats':{}}
     if kind=='ocr':fields['ocr_stats']={}
+    if kind=='faces':fields={'faces_stats':{}}
     if kind=='audio':fields={'audio_stats':{}}
     reporter.update(stats={'done':0,'pending':0,'error':0},last_run=None,current=None,state='paused',message='KI-Daten zurückgesetzt',**fields)
     reporter.event('ai_reset_finished',kind=kind)
@@ -355,11 +362,14 @@ def faces_cycle(api,config,directory,reporter,control):
     reporter.update(state='running',current={'stage':'preparing','started_at':time.time()},message='Personenerkennung läuft')
     started=time.monotonic()
     progress={'done':0,'pending':0,'error':0}
+    processed=0
     def observe(event,**fields):
+        nonlocal processed
         if event=='faces_inventory':
-            progress.update(done=fields.get('done',0),pending=fields.get('pending',0),error=0)
+            progress.update(done=fields.get('done',0),pending=fields.get('pending',0),error=fields.get('error',0))
             reporter.update(stats=dict(progress),faces_stats=dict(progress))
         elif event in ('faces_processed','faces_error'):
+            if event=='faces_processed':processed+=1
             progress['pending']=max(0,progress['pending']-1)
             progress['error' if event=='faces_error' else 'done']+=1
             reporter.update(stats=dict(progress),faces_stats=dict(progress))
@@ -373,8 +383,15 @@ def faces_cycle(api,config,directory,reporter,control):
         reporter.event('run_start',kind=kind)
         result=media_ai_faces.run(config,NativeSource(api,config),api,directory,observe,stop,retry_errors=bool(control.get('retry_errors')))
         stats=result.get('stats',{'done':result.get('done',0),'pending':result.get('pending',0),'error':result.get('error',0)})
-        result={**result,'kind':kind,'processed':result.get('processed',result.get('done',0)),'seconds':round(time.monotonic()-started,3)}
+        result={**result,'kind':kind,'processed':processed,'seconds':round(time.monotonic()-started,3)}
+        reporter.event('run_finished',**result)
         reporter.update(state='paused' if stop() else result.get('state','finished'),current=None,stats=stats,faces_stats=stats,last_run=result,message='')
+        return {'faces':result,'embedding':{'state':'disabled'},'kind':kind}
+    except p.ServiceUnavailable as error:
+        pause_unavailable(directory,str(error),kind)
+        reporter.event('service_unavailable',level='error',error=str(error))
+        result={'state':'paused','kind':kind,'stats':progress,'processed':processed,'reason':str(error),'seconds':round(time.monotonic()-started,3)}
+        reporter.update(state='paused',current=None,stats=progress,faces_stats=progress,last_run=result,message=str(error))
         return {'faces':result,'embedding':{'state':'disabled'},'kind':kind}
     except Exception as error:
         raise p.PipelineError(str(error)) from error
@@ -408,6 +425,7 @@ def audio_cycle(api,config,directory,reporter,control):
         reporter.event('run_start',kind=kind)
         result=media_ai_audio.run(config,NativeSource(api,config),api,directory,observe,stop,retry_errors=bool(control.get('retry_errors')))
         result={**result,'kind':kind,'seconds':round(time.monotonic()-started,3)}
+        reporter.event('run_finished',**result)
         reporter.update(state=result['state'],current=None,stats=result['stats'],audio_stats=result['stats'],last_run=result,message='')
         return {'audio':result,'embedding':{'state':'disabled'},'kind':kind}
     except p.ServiceUnavailable as error:
@@ -628,13 +646,17 @@ def detect_embedding_rebuild(config,directory,reporter):
         if not database.is_file():return False
         import sqlite3
         connection=sqlite3.connect(database)
-        try:rows=connection.execute("SELECT space,vectors FROM embeddings WHERE active=1 AND status='done'").fetchall()
+        # A video can have many large frame vectors. Count in SQLite and only
+        # decode one example when the administrator needs a rebuild prompt.
+        try:
+            where="active=1 AND status='done' AND space<>?"
+            count=connection.execute('SELECT COUNT(*) FROM embeddings WHERE '+where,(space,)).fetchone()[0]
+            if not count:return False
+            sample=connection.execute('SELECT vectors FROM embeddings WHERE '+where+' AND vectors IS NOT NULL LIMIT 1',(space,)).fetchone()
         finally:connection.close()
-        mismatched=[row for row in rows if row[0]!=space]
-        if not mismatched:return False
-        old=json.loads(mismatched[0][1]) if mismatched[0][1] else None;dimensions=len(old[0]['values']) if old else None
+        old=json.loads(sample[0]) if sample and sample[0] else None;dimensions=len(old[0]['values']) if old else None
         marker={'required':True,'approved':False,'signature':signature,'target_space':space,'request_id':uuid.uuid4().hex,
-            'file_count':len(mismatched),'old_dimensions':dimensions,'new_dimensions':info['dimensions'],'model':config['embedding']['model'],'updated_at':time.time()}
+            'file_count':count,'old_dimensions':dimensions,'new_dimensions':info['dimensions'],'model':config['embedding']['model'],'updated_at':time.time()}
         atomic(directory/'embedding-rebuild.json',marker)
         return True
 

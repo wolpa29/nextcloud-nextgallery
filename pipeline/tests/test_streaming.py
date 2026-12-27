@@ -54,6 +54,66 @@ class StreamingTests(unittest.TestCase):
         health.assert_called_once()
         self.assertEqual(len(self.calls),2)
 
+    def test_engine_outages_pause_before_next_file_even_when_catalogue_is_healthy(self):
+        from test_pipeline import Source, Publisher
+        for reason in ('terminated', 'Engine protocol predict request failed: fetch failed'):
+            event={'error':{'message':reason},'message':reason}
+            for response in (([event],True),(event,True,'json')):
+                with self.subTest(response=response),tempfile.TemporaryDirectory() as tmp:
+                    type(self).responses=[response]
+                    source=Source();source.items.append(p.Item('2','second.jpg','b','v1',100))
+                    publisher=Publisher();store=p.Store(Path(tmp)/'queue.sqlite')
+                    model=self.model()
+                    try:
+                        with patch.object(model,'health'):
+                            result=p.run({},store,source,{'ocr':model},publisher=publisher)
+                        self.assertEqual(result['state'],'deferred')
+                        self.assertEqual(result['errors'],0)
+                        self.assertEqual(result['stats'],{'pending':2})
+                        self.assertEqual(publisher.sent,[])
+                        self.assertEqual(source.reads,1)
+                        self.assertEqual(len(self.calls),1)
+                        self.assertNotIn(reason,result['reason'])
+                    finally:
+                        store.db.close()
+                    type(self).calls=[]
+
+    def test_persistent_server_failures_pause_but_context_limits_remain_file_errors(self):
+        for message,offline in [('synthetic backend failure',True),('context length exceeded',False)]:
+            with self.subTest(message=message):
+                type(self).responses=[([{'error':{'message':message}}],True)]*4
+                type(self).calls=[]
+                model=self.model()
+                with patch.object(model,'health'),self.assertRaises(p.PipelineError) as failure:
+                    model.analyze(b'x','image/jpeg')
+                self.assertEqual(isinstance(failure.exception,p.ServiceUnavailable),offline)
+                self.assertEqual(len(self.calls),2 if offline else 4)
+
+    def test_lmstudio_native_catalogue_distinguishes_unloaded_model_and_instance_alias(self):
+        model=self.model(transport='lmstudio')
+        def native(instances):
+            return (json.dumps({'models':[{'type':'llm','key':'test-model','loaded_instances':instances}]}),{})
+        with patch.object(p,'request',return_value=native([])) as get:
+            self.assertIs(model.lmstudio_loaded(),False)
+            self.assertEqual(get.call_args.args[0],self.url[:-3]+'/api/v1/models')
+        model.config['model']='active-alias'
+        with patch.object(p,'request',side_effect=[('{"data":[{"id":"test-model"}]}',{}),native([{'id':'active-alias'}])]):
+            model.health()
+        with patch.object(p,'request',side_effect=p.PipelineError('older endpoint')):
+            self.assertIsNone(model.lmstudio_loaded())
+        with patch.object(p,'request',return_value=(b'{"data":false}',{})):
+            with self.assertRaises(p.ServiceUnavailable):
+                model.health()
+
+    def test_missing_loaded_instance_after_sdk_error_blocks_correction(self):
+        model=self.model(transport='lmstudio')
+        failure=p.StreamServerFailure({},False)
+        with patch.object(p,'chat_stream',side_effect=failure) as predict,patch.object(model,'health'), \
+                patch.object(model,'lmstudio_loaded',return_value=False):
+            with self.assertRaisesRegex(p.ServiceUnavailable,'nicht mehr geladen'):
+                model.analyze(b'x','image/jpeg')
+        predict.assert_called_once()
+
     def test_unreachable_http_server_is_service_outage_without_retries(self):
         import socket
         with socket.socket() as listener:

@@ -15,33 +15,39 @@ class AiAccountController extends Controller {
     private function account():State {$state=$this->state->forUser($this->uid());$state->registerAccount();return $state;}
     #[NoAdminRequired]
     public function config():DataResponse {
-        $uid=$this->uid();$config=$this->settings->forUser($uid)->get();$own=$this->account();$counts=$this->metadata->counts($uid);
+        $uid=$this->uid();$config=$this->settings->forUser($uid)->get();$own=$this->account();
         $lane=$own->forPipeline('embeddings')->status();$rebuild=$lane['embedding_rebuild']??[];
         $space=$rebuild['target_space']??$rebuild['approved_space']??$lane['embedding_space']??$lane['last_run']['embedding']['space']??null;
+        if(!is_string($space)||!preg_match('/^[a-f0-9]{64}$/D',$space))$space=null;
+        if(!empty($rebuild['required'])&&!isset($rebuild['target_space']))$space='';
         $embeddingTotal=$this->embeddings->count($uid);
+        try{$summary=$this->resultCounts($config,$space);}catch(\Throwable){$summary=null;}
+        $counts=$summary['own']??$this->metadata->counts($uid);
         return new DataResponse(['user_id'=>$uid,'folders'=>$config['folders'],'exclude_folders'=>$config['exclude_folders'],'folder_stages'=>$config['folder_stages'],'faces_filters'=>$config['faces_filters'],
             'analysis_enabled'=>$config['analysis_enabled'],'ocr_enabled'=>$config['ocr_enabled'],'embedding_enabled'=>$config['embedding']['enabled'],'faces_enabled'=>$config['faces']['enabled'],'faces_count'=>$this->faces?->count($uid)??0,'audio_enabled'=>(bool)($config['audio']['enabled']??false),
             'search_index'=>$this->searchIndex?->status($uid),
             'metadata_count'=>$counts['metadata'],'description_count'=>$counts['descriptions'],'ocr_count'=>$counts['ocr'],'audio_count'=>$counts['audio']??0,'embedding_count'=>$embeddingTotal,
-            'embedding_current_count'=>is_string($space)&&preg_match('/^[a-f0-9]{64}$/D',$space)?$this->embeddings->count($uid,$space):null,
-            'available'=>$this->available($uid,is_string($space)&&preg_match('/^[a-f0-9]{64}$/D',$space)?$space:null),
+            'embedding_current_count'=>$space!==null?$this->embeddings->count($uid,$space):null,
+            'available'=>$summary['available']??null,'reset_counts'=>$summary['reset_counts']??null,
             'schedule'=>['enabled'=>$config['enabled'],'time'=>$config['schedule_time'],'timezone'=>$config['timezone']]]);
     }
     /**
-     * Ready files in the account's selection, whichever account produced the results (they
-     * are stored once per file version). The *_count fields stay this account's own results,
-     * which is what deleting removes. Cached briefly: the page polls this endpoint.
+     * The overview polls every five seconds. Cache only the counts of this selection.
+     * Never use a cached count to validate a destructive request.
      */
-    private function available(string $uid,?string $space):?array {
+    private function resultCounts(array $config,?string $space,bool $fresh=false):array {
+        $uid=$config['user_id'];
+        $key=hash('sha256',json_encode([$uid,$config['folders'],$config['exclude_folders'],$space],JSON_THROW_ON_ERROR));
         $cache=null;
-        try{$cache=\OCP\Server::get(\OCP\ICacheFactory::class)->createLocal('nextgallery-available');$hit=$cache->get(hash('sha256',$uid.'|'.$space));if(is_array($hit))return $hit;}catch(\Throwable){}
         try{
-            $items=\OCP\Server::get(\OCA\Nextgallery\AI\Service\Inventory::class)->forUser($uid)->snapshot();
-            $value=['files'=>count($items),'descriptions'=>0,'ocr'=>0,'audio'=>0,'embeddings'=>0];
-            foreach($items as $item){foreach(['analyzed_etag'=>'descriptions','ocr_etag'=>'ocr','audio_etag'=>'audio'] as $field=>$key)if(($item[$field]??null)===$item['etag'])$value[$key]++;}
-            $value['embeddings']=count($this->embeddings->processingStatuses($uid,array_column($items,'file_id'),$space));
-        }catch(\Throwable){return null;}
-        try{$cache?->set(hash('sha256',$uid.'|'.$space),$value,60);}catch(\Throwable){}
+            $cache=\OCP\Server::get(\OCP\ICacheFactory::class)->createLocal('nextgallery-available');
+            if(!$fresh&&is_array($hit=$cache->get($key)))return $hit;
+        }catch(\Throwable){}
+        $versions=\OCP\Server::get(\OCA\Nextgallery\AI\Service\Inventory::class)->forUser($uid)->selectedVersions();
+        $value=\OCP\Server::get(\OCA\Nextgallery\AI\Service\ResultRelease::class)->counts($uid,$versions);
+        if($fresh)return $value;
+        $value['available']['embeddings']=count($this->embeddings->processingStatuses($uid,array_keys($versions),$space));
+        try{$cache?->set($key,$value,15);}catch(\Throwable){}
         return $value;
     }
     /** Only personal selection and schedule are writable; model options remain admin-only. */
@@ -142,8 +148,17 @@ class AiAccountController extends Controller {
         }
         if($kind!=='all')$state=$state->forPipeline($kind);$status=$state->status();
         if(!$status['online']||!empty($status['control']['requested'])||!empty($status['control']['reset_requested'])||$status['state']==='running')return new DataResponse(['error'=>'Bitte zuerst pausieren und das Ende der aktuellen Datei abwarten.'],409);
-        $uid=$this->uid();$count=$kind==='all'?$this->metadata->count($uid)+$this->embeddings->count($uid)+($this->faces?->count($uid)??0):($kind==='faces'?($this->faces?->count($uid)??0):($kind==='embeddings'?$this->embeddings->count($uid):$this->metadata->count($uid,$kind)));
-        if($expected_count!==$count)return new DataResponse(['error'=>'Die Anzahl hat sich geändert. Bitte die Bestätigung erneut öffnen.'],409);
+        $uid=$this->uid();
+        if($kind==='faces')$count=$this->faces?->count($uid)??0;
+        else{
+            try{$counts=$this->resultCounts($this->settings->forUser($uid)->get(),null,true)['reset_counts'];}
+            catch(\Throwable){return new DataResponse(['error'=>'Die betroffenen Dateien konnten nicht ermittelt werden. Bitte die Ordnerauswahl prüfen.'],409);}
+            $count=$kind==='all'?$counts['metadata']+$counts['embeddings']+($this->faces?->count($uid)??0):$counts[$kind];
+        }
+        if($expected_count!==$count){
+            $this->library->forUser($uid)->invalidate();
+            return new DataResponse(['error'=>'Die Anzahl hat sich geändert. Bitte die Bestätigung erneut öffnen.'],409);
+        }
         try{$state->requestReset($kind);$this->library->forUser($uid)->invalidate();return new DataResponse(['requested'=>true]);}
         catch(\OCP\AppFramework\OCS\OCSBadRequestException $e){return new DataResponse(['error'=>$e->getMessage()],409);}
     }

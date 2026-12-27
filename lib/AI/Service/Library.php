@@ -69,7 +69,10 @@ class Library {
         return $item['analyzed_etag'] ? 'changed' : 'pending';
     }
     public static function totals(): array { return ['total'=>0,'done'=>0,'pending'=>0,'error'=>0,'changed'=>0,'publishing'=>0,'images'=>0,'videos'=>0,'embedded'=>0,'embedding_pending'=>0,'embedding_error'=>0,'ocr_done'=>0,'ocr_pending'=>0,'ocr_error'=>0,'ocr_total'=>0,'description_total'=>0,'embedding_total'=>0,'faces_total'=>0,'faces_done'=>0,'faces_pending'=>0,'faces_error'=>0,'audio_total'=>0,'audio_done'=>0,'audio_pending'=>0,'audio_error'=>0,'stored_descriptions'=>0,'stored_ocr'=>0,'stored_embeddings'=>0,'stored_faces'=>0,'stored_audio'=>0]; }
-    public function invalidate(): void { $this->caches?->createLocal('nextgallery_ai_library')?->clear(); }
+    public function invalidate(): void {
+        $this->caches?->createLocal('nextgallery_ai_library')?->clear();
+        $this->caches?->createLocal('nextgallery-available')?->clear();
+    }
     public function folderFileIds(string $folder): array { return $this->inventory->folderFileIds($folder); }
     private function snapshot(): array {
         $config=$this->settings->get();$current=$this->state->status();$current=$current['pipelines']['embeddings']??$current;$rebuild=$current['embedding_rebuild']??[];
@@ -87,7 +90,9 @@ class Library {
             $queued=$queue[$row['file_id']]??null;$stages=$row['stages']??Settings::DEFAULT_STAGES;unset($row['stages']);
             // A pipeline deselected for this folder neither counts as pending nor as done.
             $row['status']=in_array('descriptions',$stages,true)?self::classify($row,$queued):'not_applicable';
-            $row['has_description']=!empty($row['analyzed_etag']);$row['has_ocr']=!empty($row['ocr_etag']);$row['has_metadata']=$row['has_description']||$row['has_ocr'];
+            $row['has_description']=!empty($row['analyzed_etag']);$row['has_ocr']=!empty($row['ocr_etag']);
+            $row['has_audio']=!empty($row['audio_etag']);
+            $row['has_metadata']=$row['has_description']||$row['has_ocr']||$row['has_audio'];
             $ocrItem=$row;$ocrItem['analyzed_etag']=$row['ocr_etag']??null;$oq=$ocrQueue[$row['file_id']]??null;
             $row['ocr_status']=str_starts_with($row['mime'],'video/')||!in_array('ocr',$stages,true)?'not_applicable':self::classify($ocrItem,$oq);
             $row['ocr_error']=$row['ocr_status']==='error'?($oq['error']??''):($row['ocr_status']==='publishing'?($oq['publish_error']??''):'');
@@ -99,7 +104,6 @@ class Library {
             $fq=$faceQueue[$row['file_id']]??null;$row['has_faces']=isset($faceStored[$row['file_id']]);
             $row['faces_status']=!in_array('faces',$stages,true)||str_starts_with($row['mime'],'video/')?'not_applicable':(($faceStored[$row['file_id']]??null)===$row['etag']?'done':(($fq['etag']??null)===$row['etag']&&($fq['status']??'')==='error'?'error':'pending'));
             $row['faces_error']=$row['faces_status']==='error'?($fq['error']??''):'';
-            $row['has_audio']=!empty($row['audio_etag']);
             $audioItem=$row;$audioItem['analyzed_etag']=$row['audio_etag']??null;$aq=$audioQueue[$row['file_id']]??null;
             $row['audio_status']=!str_starts_with($row['mime'],'video/')||!in_array('audio',$stages,true)?'not_applicable':self::classify($audioItem,$aq);
             $row['audio_error']=$row['audio_status']==='error'?($aq['error']??''):($row['audio_status']==='publishing'?($aq['publish_error']??''):'');
@@ -153,7 +157,9 @@ class Library {
         $path=trim($path,'/'); $snapshot=$this->snapshot(); $config=$this->settings->get();
         if (!isset($snapshot['folders'][$path])) { throw new OCSBadRequestException('Ordner außerhalb der Auswahl oder ohne Medien'); }
         $folder=$snapshot['folders'][$path]; $children=[]; $files=[];
-        foreach ($snapshot['folders'] as $childPath=>$child) {
+        foreach ($snapshot['folders'] as $child) {
+            // PHP converts keys like "2025" to integers. dirname needs the original string.
+            $childPath=$child['path'];
             if ($childPath!=='' && (dirname($childPath)==='.'?'':dirname($childPath))===$path) { $children[]=$child; }
         }
         usort($children,fn($a,$b)=>strnatcasecmp($a['name'],$b['name']));
@@ -161,7 +167,7 @@ class Library {
         foreach ($snapshot['rows'] as $row) {
             $inside=$path==='' || str_starts_with($row['path'],$path.'/');
             if (!$inside || ($filter==='all' && $embeddingFilter==='all' && $ocrFilter==='all' && $facesFilter==='all' && $audioFilter==='all' && $query==='' && $row['parent']!==$path)) { continue; }
-            if ($filter==='analyzed' ? !$row['has_description'] : ($filter==='pending' ? !$row['next_pending'] : ($filter==='unprocessed' ? !in_array($row['status'],['pending','publishing'],true) : ($filter!=='all' && $row['status']!==$filter)))) { continue; }
+            if ($filter==='analyzed' ? !in_array($row['status'],['done','changed'],true) : ($filter==='pending' ? !$row['next_pending'] : ($filter==='unprocessed' ? !in_array($row['status'],['pending','publishing'],true) : ($filter!=='all' && $row['status']!==$filter)))) { continue; }
             if($ocrFilter!=='all'&&($ocrFilter==='done'?!in_array($row['ocr_status'],['done','changed'],true):($ocrFilter==='pending'?!in_array($row['ocr_status'],['pending','publishing'],true):$row['ocr_status']!==$ocrFilter)))continue;
             if($facesFilter!=='all'&&$row['faces_status']!==$facesFilter)continue;
             if($embeddingFilter!=='all'&&$row['embedding_status']!==$embeddingFilter)continue;

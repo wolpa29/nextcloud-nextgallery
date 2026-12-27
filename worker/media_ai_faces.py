@@ -47,6 +47,7 @@ except ImportError:
 
 import faces_setup
 from inference_gate import hold, InferenceCancelled
+from media_ai_errors import ServiceUnavailable
 
 MODEL_SPACE = 'faces-yunet-sface-128d-v1'
 DEFAULT_COSINE_THRESHOLD = 0.55
@@ -983,7 +984,7 @@ def run(
             to_process.append(item)
 
         pending_count = len(to_process)
-        observe('faces_inventory', total=len(items), pending=pending_count, done=done_count)
+        observe('faces_inventory', total=len(items), pending=pending_count, done=done_count, error=error_count)
 
         for item in to_process:
             if should_stop():
@@ -1085,6 +1086,8 @@ def run(
                             fresh_rules_rev = int(st.get('rules_revision', 0))
                             fresh_space = st.get('model_space', space)
                             fresh_infer_rev = st.get('inference_revision')
+                        except ServiceUnavailable:
+                            raise
                         except Exception as fetch_err:
                             raise pub_error from fetch_err
 
@@ -1159,6 +1162,11 @@ def run(
                 pending_count -= 1
                 observe('faces_processed', file_id=file_id, path=item.path, faces_count=len(canonical))
 
+            except ServiceUnavailable:
+                # Keep the current and subsequent items pending during an outage.
+                # Recording a media error would require an explicit retry per file.
+                cluster_index.rollback()
+                raise
             except InferenceCancelled:
                 cluster_index.rollback()
                 return {
