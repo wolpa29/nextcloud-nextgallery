@@ -16,9 +16,9 @@ function render(role,language){
  require 'lib/AI/Service/Settings.php';
  $settings=(new ReflectionClass(OCA\\Nextgallery\\AI\\Service\\Settings::class))->newInstanceWithoutConstructor();
  $_=['admin'=>${role==='user'?'false':'true'},'language'=>'${language}','appearance'=>'${language==='de'?'dark':'light'}',
-  'embedded'=>true,'requesttoken'=>'synthetic','version'=>'test','assets'=>'/','routeRoot'=>'/apps/nextgallery',
+  'embedded'=>${role==='workspace'?'false':'true'},'requesttoken'=>'synthetic','version'=>'test','assets'=>'/','routeRoot'=>'/apps/nextgallery',
   'galleryUrl'=>'/apps/nextgallery/gallery','accountUrl'=>'/apps/nextgallery/processing','cspNonce'=>'test'];
- ob_start();include 'templates/${role==='host'?'ai-admin':'ai-standalone'}.php';
+ ob_start();include 'templates/${role==='host'?'ai-admin':role==='workspace'?'ai-index':'ai-standalone'}.php';
  echo json_encode(['html'=>ob_get_clean(),'config'=>$settings->defaults()],JSON_THROW_ON_ERROR);`;
  return JSON.parse(execFileSync(command,args,{cwd:root,input,encoding:'utf8'}));
 }
@@ -29,6 +29,11 @@ async function fixture(t,role,{engine=chromium,language='en',width=375}={}){
  <body><nav id="app-navigation">Nextcloud settings</nav>${html}
  <script>window.OC={requestToken:'test',generateUrl:path=>path}</script>
  <script src="/js/ai-i18n.js"></script><script src="/js/ai-workspace.js"></script><script src="/js/ai-admin.js"></script></body></html>`;
+ const workspace=host.replace('<nav id="app-navigation">Nextcloud settings</nav>','').replace('<body>',`<style>
+  html,body{height:100%;margin:0;overflow:hidden}body{display:flex;flex-direction:column;background:#10254c}
+  main{flex:1;min-height:0;margin:0 6px 6px;border-radius:14px;overflow:hidden}
+  body>header{height:50px}a{text-decoration:none}ul{margin:0;padding:0}
+ </style><body><header></header><main>`).replace('<script>window.OC','</main><script>window.OC');
  const folder='Holiday_'.repeat(12),stages=['descriptions','ocr','embeddings','faces','audio'];
  const counts={total:10,done:7,changed:0,error:1,pending:2,publishing:0,embedded:0,ocr_done:3,ocr_pending:7,ocr_error:0,embedding_pending:10,embedding_error:0};
  const model={reachable:true,available:true,vision:true,loaded:true,models:['alt-model'],loaded_models:[{name:'Qwen',instance_id:'qwen4-35b-a3b'}]};
@@ -53,7 +58,7 @@ async function fixture(t,role,{engine=chromium,language='en',width=375}={}){
  page.on('pageerror',error=>errors.push(error.message));
  await page.route('**/*',route=>{
   const request=route.request(),url=new URL(request.url()),path=url.pathname;
-  if(path==='/')return route.fulfill({contentType:'text/html; charset=utf-8',body:role==='host'?host:html});
+  if(path==='/')return route.fulfill({contentType:'text/html; charset=utf-8',body:role==='host'?host:role==='workspace'?workspace:html});
   if(/^\/(css|js|img)\/[a-z0-9-]+\.(js|css|svg)$/.test(path))return route.fulfill({path:root+path});
   const endpoint=path.split('/').pop();
   calls.push({endpoint,query:url.searchParams,body:request.method()==='POST'?request.postDataJSON():null});
@@ -61,7 +66,7 @@ async function fixture(t,role,{engine=chromium,language='en',width=375}={}){
  });
  await page.goto('https://gallery.test/#'+(role==='host'?'nextcloud-host':'overview'));
  await page.waitForFunction(()=>document.querySelector('[name="vision.url"]')?.value||document.querySelector('#mai-description-count')?.innerText==='7');
- return {page,calls,config};
+ return {page,calls,config,data};
 }
 
 test('Nextcloud administration works without a gallery shell and preserves the host navigation',async t=>{
@@ -176,4 +181,147 @@ for(const engine of [chromium,webkit])test(engine.name()+': mobile processing, f
  assert.match(await page.locator('#mai-user-confirm-text').innerText(),/Filter ausblenden/);
  await page.locator('#mai-user-confirm-cancel').click();
  assert.equal(calls.some(c=>c.endpoint==='delete'),false);
+});
+
+// locator.click() would scroll an offscreen button into view. Check the actual
+// hit target at each scroll position before triggering any action.
+async function assertDocked(page){
+ const metrics=await page.evaluate(()=>{
+  const root=document.querySelector('#media-ai-admin');
+  const bar=root.querySelector('#mai-savebar'),r=bar.getBoundingClientRect();
+  const hit=Array.from(bar.querySelectorAll('.mai-save-actions button'),button=>{
+   const b=button.getBoundingClientRect();
+   return b.height>=44&&button.contains(document.elementFromPoint(b.left+b.width/2,b.top+b.height/2));
+  });
+  const clipped=Array.from(root.querySelectorAll('button,summary,h3,h4,label,section,div,details,span'))
+   .filter(el=>el.clientWidth>0&&el.scrollWidth>el.clientWidth+2).map(el=>el.id||el.className);
+  return {hit,clipped,bottom:innerHeight-r.bottom,overflow:root.scrollWidth-root.clientWidth};
+ });
+ assert.deepEqual(metrics.hit,[true,true]);
+ assert.deepEqual(metrics.clipped,[]);
+ assert.ok(metrics.bottom>=-1&&metrics.bottom<=52,JSON.stringify(metrics));
+ assert.ok(metrics.overflow<2);
+}
+
+for(const [role,engine,width,height] of [
+ ['workspace',chromium,1366,800],['workspace',webkit,320,640],['admin',chromium,390,800],
+ ['admin',webkit,667,320],['host',chromium,980,640]
+])test(engine.name()+' '+role+' '+width+': save and discard stay within reach throughout the settings',async t=>{
+ const f=await fixture(t,role,{engine,language:'de',width});if(!f)return;
+ const {page,config,calls}=f;
+ await page.setViewportSize({width,height});
+ await page.emulateMedia({reducedMotion:'reduce'});
+ if(role==='host')await page.addStyleTag({content:'html,body{margin:0;height:100%;overflow:auto}body{height:calc(100% - 16px)}'});
+ const bar=page.locator('#mai-savebar'),model=page.locator('[name="ocr.model"]');
+ assert.equal(await bar.isVisible(),false);
+ await page.evaluate(()=>document.querySelectorAll('.mai-model,.mai-extra').forEach(section=>section.open=true));
+ await model.evaluate(e=>e.scrollIntoView({block:'center'}));
+ await model.fill('a-different-model');
+ await bar.waitFor();
+ await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+ await assertDocked(page);
+ const spacing=await page.locator('[data-model-stage=ocr] .mai-grid').first().evaluate(grid=>{
+  const [a,b,c]=Array.from(grid.querySelectorAll('input,select'),x=>x.getBoundingClientRect());
+  return {horizontal:b.left-a.right,vertical:c.top-a.bottom,label:parseFloat(getComputedStyle(grid.querySelector('label')).rowGap)};
+ });
+ assert.ok(spacing.label>=8,JSON.stringify(spacing));
+ assert.ok(spacing.vertical>=16,JSON.stringify(spacing));
+ if(width>900)assert.ok(spacing.horizontal>=16,JSON.stringify(spacing));
+ for(const name of ['log_days','vision.url','audio.model']){
+  await page.locator('[name="'+name+'"]').evaluate(e=>e.scrollIntoView({block:'center'}));
+  await assertDocked(page);
+ }
+ await page.locator('#mai-discard').click();
+ assert.equal(await model.inputValue(),config.ocr.model);
+ assert.equal(await bar.isVisible(),false);
+ assert.equal(calls.some(c=>c.endpoint==='config'&&c.body),false);
+ await model.fill('different');await model.fill(config.ocr.model);
+ assert.equal(await bar.isVisible(),false);
+});
+
+test('A shared connection displays one result, keeps technical details and detects stale inputs',async t=>{
+ const f=await fixture(t,'workspace',{width:1280});if(!f)return;
+ const {page,data}=f;
+ await page.evaluate(()=>{
+  for(const key of ['url','model','transport']){
+   const form=document.querySelector('#mai-form'),ocr=form.elements['ocr.'+key];
+   ocr.value=form.elements['vision.'+key].value;ocr.dispatchEvent(new Event('input',{bubbles:true}));
+  }
+ });
+ data.test.vision={...data.test.vision,quantization:'Q6_K',context_length:98304,model_max_pixels:3200000};
+ data.test.ocr={...data.test.vision,model_max_pixels:1200000};
+ await page.locator('#mai-test').click();
+ const result=page.locator('.mai-model-check');
+ await result.first().waitFor();
+ assert.equal(await result.count(),1);
+ assert.match(await result.innerText(),/98,304/);
+ assert.equal(await result.locator('dl').isVisible(),false);
+ await result.locator('summary').click();
+ assert.match(await result.innerText(),/Q6_K/);
+ await page.locator('#mai-audio-settings>summary').click();
+ await page.locator('[name="audio.language"]').fill('fr');
+ assert.equal(await result.count(),1);
+ await page.locator('[data-model-stage=vision]>summary').click();
+ await page.locator('[name="vision.model"]').fill('other-model');
+ assert.equal(await result.count(),0);
+ data.test.ocr={reachable:false,error:'authentication_failed'};
+ await page.locator('[data-test-models=vision]').click();
+ await page.locator('.mai-model-check[open] .mai-error').waitFor();
+ assert.equal(await result.count(),2);
+ assert.match(await result.last().innerText(),/authenticat/i);
+});
+
+test('A failed save keeps the draft visible and a retry keeps edits made in flight',async t=>{
+ const f=await fixture(t,'admin',{width:375});if(!f)return;
+ const {page,config}=f;
+ await page.locator('[data-model-stage=vision]>summary').click();
+ const model=page.locator('[name="vision.model"]'),save=page.locator('#mai-savebar button[type=submit]');
+ await model.fill('first-model');
+ await page.route('**/ai/admin/config',r=>r.fulfill({status:409,json:{error:'First save failed'}}),{times:1});
+ await save.click();
+ await page.locator('#mai-save-error').waitFor();
+ assert.equal(await model.inputValue(),'first-model');
+ await assertDocked(page);
+ let respond;
+ const ready=new Promise(resolve=>{
+  page.route('**/ai/admin/config',async r=>{
+   await new Promise(done=>{respond=done;resolve();});
+   await r.fulfill({json:{...config,vision:{...config.vision,model:'first-model'}}});
+  },{times:1});
+ });
+ await save.click();await ready;
+ assert.equal(await save.isDisabled(),true);
+ await model.fill('second-model');respond();
+ await page.locator('#mai-savebar [type=submit]:enabled').waitFor();
+ assert.equal(await model.inputValue(),'second-model');
+ await page.locator('#mai-discard').click();
+ assert.equal(await model.inputValue(),'first-model');
+ assert.equal(await save.isVisible(),false);
+});
+
+test('Blocked pipelines explain the reason beside the save action on small screens',async t=>{
+ const f=await fixture(t,'workspace',{width:320,language:'de'});if(!f)return;
+ const {page,calls}=f;
+ await page.route('**/ai/admin/processing',r=>r.fulfill({json:{running:true,paused:false,accounts:[],pipelines:
+  Object.fromEntries(['descriptions','ocr','embeddings','faces','audio'].map(k=>[k,{running:true,paused:false,accounts:[]}]))}}));
+ await page.reload();
+ await page.locator('[data-model-stage=vision] [data-state=running]').waitFor();
+ await page.locator('#mai-pipeline-settings>summary').click();
+ await page.locator('[name=log_days]').fill('8');
+ const blocked=page.locator('[data-save-blocked]');
+ await blocked.waitFor();
+ assert.equal(await page.locator('#mai-savebar [type=submit]').isDisabled(),true);
+ for(const [width,height] of [[320,568],[667,320],[1080,768]]){
+  await page.setViewportSize({width,height});
+  await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+  await assertDocked(page);
+  assert.ok(await page.locator('[data-show-processing]').evaluate(btn=>{
+   const r=btn.getBoundingClientRect();
+   return btn.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+  }));
+ }
+ await page.locator('[data-show-processing]').click();
+ assert.equal(await page.locator('#mai-processing-admin').evaluate(d=>d.open),true);
+ await page.locator('#mai-discard').click();
+ assert.equal(calls.some(c=>c.endpoint==='config'&&c.body),false);
 });

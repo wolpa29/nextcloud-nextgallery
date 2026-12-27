@@ -12,32 +12,82 @@ async function init() {
  const el=(tag,text,raw=false)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=raw?text:tr(text);return n;};
  function promptField(stage,key,label,rows){const l=el('label',label),t=el('textarea');t.name=stage+'.'+key;t.rows=rows;t.maxLength=20000;t.dataset.defaultPrompt='1';l.append(t);const actions=el('div');actions.className='mai-actions mai-prompt-actions';const reset=el('button','Standardprompt wiederherstellen');reset.type='button';reset.dataset.promptReset='1';reset.setAttribute('aria-label',tr('Standardprompt wiederherstellen')+' · '+tr(label)+' · '+stageNameForPrompt(stage));const note=el('span');note.className='mai-muted';const standard=()=>config?.[stage]?.['default_'+key]||'';const update=()=>note.textContent=tr(!t.value||t.value===standard()?'Standardprompt aktiv':'Eigener Prompt');t.addEventListener('input',update);reset.onclick=()=>{t.value=standard();t.dispatchEvent(new Event('input',{bubbles:true}));};actions.append(reset,note);return [l,actions];}
  function stageNameForPrompt(stage){return tr(stage==='vision'?'Bildanalyse':'Texterkennung');}
- function fields(stage,label){const section=el('details');section.className='mai-model';section.dataset.modelStage=stage;section.append(el('summary',label));const grid=el('div');grid.className='mai-grid';const advanced=el('details'),advancedGrid=el('div');advanced.append(el('summary','Erweiterte Modelleinstellungen'));advancedGrid.className='mai-grid';advanced.append(advancedGrid);
-  for(const [key,title,type] of [['url','API-Adresse','url'],['model','Modell-ID','text'],['model_revision','Modellstand (zur Dokumentation)','text'],['max_edge','Zusätzliche Kantengrenze (Pixel)','number'],['model_max_pixels','Bildbudget des Encoders (Pixel, 0 = nur Kantengrenze)','number'],['max_tokens','Max. Antwort-Tokens (0 = kein App-Limit)','number'],['timeout_seconds','Netzwerk-Wartezeit pro Anfrage (Sekunden)','number'],['temperature','Temperatur','number'],['retry_temperature','Temperatur bei Korrektur','number'],['loop_repetitions','Gleiche Textblöcke bis Abbruch','number'],['numeric_loop_repetitions','Fortlaufende Zahlen-Labels bis Abbruch','number'],['loop_retries','Korrekturversuche (0–3)','number'],['api_key','API-Key (leer = beibehalten)','password']]){const l=el('label',title),i=el('input');i.name=stage+'.'+key;i.type=type;i.autocomplete=type==='password'?'new-password':'off';if(type==='number')i.step=key.endsWith('temperature')?'any':'1';const bounds={model_max_pixels:[0,67108864],max_edge:[256,8192],max_tokens:[0,32768],timeout_seconds:[15,7200],temperature:[0,2],retry_temperature:[0,2],loop_repetitions:[3,20],numeric_loop_repetitions:[20,200],loop_retries:[0,3]};if(bounds[key]){i.min=bounds[key][0];i.max=bounds[key][1];}if(key!=='api_key')i.required=true;l.append(i);if(key==='model_max_pixels'){const hint=el('span');hint.className='mai-muted';i.dataset.imageEdge='1';const update=()=>hint.textContent=tr('Bis zu {mp} MP je Bild unabhängig vom Seitenverhältnis. Vollständiger Rahmen; Rasterausgleich mit kleinen weißen Rändern.',{mp:(Number(i.value)/1000000).toLocaleString(i18n.language,{maximumFractionDigits:2})});i.addEventListener('input',update);l.append(hint);}(['url','model','api_key'].includes(key)?grid:advancedGrid).append(l);}
-  {const l=el('label','Modellzugang'),i=el('select');i.name=stage+'.transport';for(const [value,title] of [['lmstudio','LM Studio SDK'],['openai','OpenAI-kompatible HTTP-API']]){const option=el('option',title);option.value=value;i.append(option);}l.append(i);grid.append(l);}
-  if(stage==='ocr'){
-   for(const [key,title,min,max] of [['tile_overlap_percent','Überlappung der OCR-Ausschnitte (%)',1,25],['max_batch_images','Max. Bilder pro OCR-Anfrage (inklusive Gesamtbild)',2,64]]){const l=el('label',title),i=el('input');i.type='number';i.name=stage+'.'+key;i.min=min;i.max=max;i.step=1;i.required=true;l.append(i);grid.append(l);}
-   advanced.append(el('p','OCR sendet Gesamtbild und überlappende Originalausschnitte gemeinsam. Ausschnitte werden nicht verkleinert; die Bildanzahl muss zum Modellkontext passen.'));
+ function group(className,...nodes){
+  const block=el('div');block.className=className;block.append(...nodes);return block;
+ }
+ function fields(stage,label){
+  const section=el('details');section.className='mai-model';section.dataset.modelStage=stage;
+  const checkbox=(name,text)=>{
+   const l=el('label',text),input=el('input');l.className='mai-check';
+   input.type='checkbox';input.name=name;l.prepend(input);return l;
+  };
+  const field=(key,title,type='text',min,max)=>{
+   const l=el('label',title),i=el('input');
+   i.name=stage+'.'+key;i.type=type;i.required=key!=='api_key';i.autocomplete=type==='password'?'new-password':'off';
+   if(min!==undefined){i.min=min;i.max=max;i.step=key.endsWith('temperature')?'any':'1';}
+   if(key==='model'||key==='model_revision')i.maxLength=500;
+   l.append(i);return l;
+  };
+  const transport=el('label','Modellzugang'),select=el('select');select.name=stage+'.transport';
+  for(const [value,title] of [['lmstudio','LM Studio SDK'],['openai','OpenAI-kompatible HTTP-API']]){
+   const option=el('option',title);option.value=value;select.append(option);
   }
-  // The connection check supplies exact model and loaded instance IDs, including
-  // custom LM Studio identifiers. Never silently replace a saved model.
-  const model=grid.querySelector('[name="'+stage+'.model"]'),suggestions=el('datalist');
-  suggestions.id='mai-'+stage+'-models';model.setAttribute('list',suggestions.id);
-  model.maxLength=500;advancedGrid.querySelector('[name="'+stage+'.model_revision"]').maxLength=500;
+  transport.append(select);
+  const model=field('model','Modell-ID'),suggestions=el('datalist');
+  suggestions.id='mai-'+stage+'-models';model.querySelector('input').setAttribute('list',suggestions.id);
+  const access=group('mai-grid',field('url','API-Adresse','url'),transport,model,field('api_key','API-Key (leer = beibehalten)','password'));
+  const clear=checkbox(stage+'.clear_api_key','Gespeicherten API-Key entfernen');
+  // Model IDs from a previous server must not be suggested for a new endpoint.
   const clearSuggestions=()=>suggestions.replaceChildren();
-  for(const key of ['url','api_key'])grid.querySelector('[name="'+stage+'.'+key+'"]').addEventListener('input',clearSuggestions);
-  section.append(grid,suggestions,advanced);advanced.append(el('p','Das Pixelbudget muss zur gemessenen Encodergrenze passen. LM Studio SDK umgeht die zusätzliche Kantenverkleinerung; das Encoderlimit bleibt wirksam.'),...promptField(stage,'prompt','Prompt (leer = bewährter Standard)',8));
-  const clear=el('label','Gespeicherten API-Key entfernen'),check=el('input');clear.className='mai-check';check.type='checkbox';check.name=stage+'.clear_api_key';clear.prepend(check);grid.append(clear);check.addEventListener('change',clearSuggestions);
-  {const l=el('label','Antwort streamen und Schleifen früh abbrechen'),i=el('input');l.className='mai-check';i.type='checkbox';i.name=stage+'.stream';l.prepend(i);advanced.append(l);}
-  advanced.append(...promptField(stage,'retry_prompt','Korrektur-Prompt (leer = Standard)',4));
-  advanced.append(el('p','Leer oder unveränderter Standardtext verwendet den Standardprompt. Eigene Änderungen ersetzen ihn ab dem nächsten Lauf.'));
-  advanced.append(el('p','Die Netzwerk-Wartezeit gilt pro Anfrage ohne empfangene Daten. Sie begrenzt weder die gesamte Zeit pro Bild noch gesundes Streaming-Reasoning.'));
-  advanced.append(el('p','Ohne Streaming werden Schleifen erst nach der Antwort erkannt. Gesunde Denkprozesse haben kein App-Tokenlimit bei 0.'));
-  {const l=el('label','Qwen / LM Studio: schema-valides JSON aus Reasoning-Feld erlauben'),i=el('input');l.className='mai-check';i.type='checkbox';i.name=stage+'.allow_reasoning_json';l.prepend(i);advanced.append(l);}
-  $('mai-model-settings').append(section);
+  for(const key of ['url','api_key'])access.querySelector('[name="'+stage+'.'+key+'"]').addEventListener('input',clearSuggestions);
+  clear.addEventListener('change',clearSuggestions);
+  const probe=el('button','Bildanalyse und OCR prüfen');probe.type='button';probe.dataset.testModels=stage;
+  probe.addEventListener('click',()=>$('mai-test').click());
+  const feedback=el('span');feedback.className='mai-probe-feedback';
+  const actions=group('mai-model-actions',clear,group('mai-actions',probe,feedback));
+
+  const budget=field('model_max_pixels','Bildbudget des Encoders (Pixel, 0 = nur Kantengrenze)','number',0,67108864);
+  const pixels=budget.querySelector('input'),hint=el('span');pixels.dataset.imageEdge='1';hint.className='mai-muted';
+  pixels.addEventListener('input',()=>{
+   hint.textContent=tr('Bis zu {mp} MP je Bild unabhängig vom Seitenverhältnis. Vollständiger Rahmen; Rasterausgleich mit kleinen weißen Rändern.',{mp:(Number(pixels.value)/1000000).toLocaleString(i18n.language,{maximumFractionDigits:2})});
+  });
+  budget.append(hint);
+  const image=group('mai-grid',field('max_edge','Zusätzliche Kantengrenze (Pixel)','number',256,8192),budget);
+  const advanced=el('details');advanced.className='mai-extra';
+  const limits=group('mai-grid',
+   field('model_revision','Modellstand (zur Dokumentation)'),
+   field('timeout_seconds','Netzwerk-Wartezeit pro Anfrage (Sekunden)','number',15,7200),
+   field('max_tokens','Max. Antwort-Tokens (0 = kein App-Limit)','number',0,32768),
+   field('temperature','Temperatur','number',0,2),
+   field('retry_temperature','Temperatur bei Korrektur','number',0,2),
+   field('loop_retries','Korrekturversuche (0–3)','number',0,3),
+   field('loop_repetitions','Gleiche Textblöcke bis Abbruch','number',3,20),
+   field('numeric_loop_repetitions','Fortlaufende Zahlen-Labels bis Abbruch','number',20,200)
+  );
+  const imageSettings=group('mai-fieldset',el('h4','Bildgröße'),image,
+   el('p','Das Pixelbudget muss zur gemessenen Encodergrenze passen. LM Studio SDK umgeht die zusätzliche Kantenverkleinerung; das Encoderlimit bleibt wirksam.'));
+  const output=group('mai-fieldset',el('h4','Antwort und Korrekturen'),limits,
+   checkbox(stage+'.stream','Antwort streamen und Schleifen früh abbrechen'),
+   checkbox(stage+'.allow_reasoning_json','Qwen / LM Studio: schema-valides JSON aus Reasoning-Feld erlauben'),
+   group('mai-model-requirements',
+    el('p','Die Netzwerk-Wartezeit gilt pro Anfrage ohne empfangene Daten. Sie begrenzt weder die gesamte Zeit pro Bild noch gesundes Streaming-Reasoning.'),
+    el('p','Ohne Streaming werden Schleifen erst nach der Antwort erkannt. Gesunde Denkprozesse haben kein App-Tokenlimit bei 0.')));
+  const prompts=group('mai-fieldset',el('h4','Prompts'),
+   group('mai-prompt',...promptField(stage,'prompt','Prompt (leer = bewährter Standard)',8)),
+   group('mai-prompt',...promptField(stage,'retry_prompt','Korrektur-Prompt (leer = Standard)',4)),
+   el('p','Leer oder unveränderter Standardtext verwendet den Standardprompt. Eigene Änderungen ersetzen ihn ab dem nächsten Lauf.'));
+  advanced.append(el('summary','Erweiterte Modelleinstellungen'),group('mai-extra-content',imageSettings,output,prompts));
+  const enabled=checkbox(stage==='vision'?'analysis_enabled':'ocr_enabled','Für Benutzer aktivieren');
+  const body=group('mai-section-body',enabled,access,suggestions,actions);
+  if(stage==='ocr'){
+   body.append(group('mai-fieldset',el('h4','OCR-Ausschnitte'),
+    group('mai-grid',field('tile_overlap_percent','Überlappung der OCR-Ausschnitte (%)','number',1,25),
+     field('max_batch_images','Max. Bilder pro OCR-Anfrage (inklusive Gesamtbild)','number',2,64)),
+    el('p','OCR sendet Gesamtbild und überlappende Originalausschnitte gemeinsam. Ausschnitte werden nicht verkleinert; die Bildanzahl muss zum Modellkontext passen.')));
+  }
+  body.append(advanced);section.append(el('summary',label),body);$('mai-model-settings').append(section);
  }
  fields('vision','Beschreibungen und Objekte');fields('ocr','Texterkennung (OCR)');
- for(const [stage,key] of [['vision','analysis_enabled'],['ocr','ocr_enabled']]){const label=el('label','Für Benutzer aktivieren'),check=el('input');label.className='mai-check';check.type='checkbox';check.name=key;label.prepend(check);$('mai-model-settings').querySelector('[data-model-stage="'+stage+'"]>summary').after(label);}
 
  function processingExplanation(){
   const form=$('mai-form'),dense=form.elements['embedding.enabled'].checked,local=form.elements['embedding.location'].value==='local';
@@ -88,15 +138,51 @@ async function init() {
  };
  const workspace=window.MediaAIWorkspace.create({root,tr});
  const form=$('mai-form');
- let savedSnapshot=null,saving=false,saveError=false,choosingModel=false,embeddingProbeBusy=false,modelProbeBusy=false,embeddingProbeSnapshot=null,modelProbeSnapshot=null;
+ let savedSnapshot=null,saving=false,saveError='',choosingModel=false,embeddingProbeBusy=false,modelProbeBusy=false,embeddingProbeSnapshot=null,modelProbeSnapshot=null;
  window.addEventListener('beforeunload',event=>{if(savedSnapshot!==null&&formSnapshot()!==savedSnapshot){event.preventDefault();event.returnValue='';}});
  const formSnapshot=(group='')=>JSON.stringify([...form.elements].filter(i=>i.name&&(!group||i.name.startsWith(group+'.'))&&!i.disabled&&!i.readOnly).map(i=>[i.name,i.type==='checkbox'?i.checked:i.value]));
  function online(kind){return lastStatus?.pipelines?.[kind]?.online??lastStatus?.online;}
+ // Keep the summary legible before the panel is opened, including pending edits.
+ const iconPaths={
+  descriptions:'M9 5h10a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7m0 6 5-5 4 4 4-5 5 5M5 2v6M2 5h6',
+  ocr:'M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3m0 8v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M8 9V8h8v1m-4-1v8m-2 0h4',
+  embeddings:'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0ZM16 16l5 5M6 13l3-3 2 2 2-2 2 2',
+  faces:'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21a8 7 0 0 1 16 0',
+  audio:'M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4',
+  processing:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM10 8l6 4-6 4Z',
+  storage:'M4 5h16l2 9v5H2v-5l2-9Zm-2 9h20M6 17h1m3 0h1',
+  limits:'M4 7h6m4 0h6M4 17h10m4 0h2M14 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0Zm4 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z'
+ };
+ function decorateSummary(summary,kind){
+  const symbol=el('span'),copy=el('span'),title=el('strong'),subtitle=el('small');
+  symbol.className='mai-setting-icon';symbol.dataset.icon=kind;symbol.setAttribute('aria-hidden','true');
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  const path=document.createElementNS(svg.namespaceURI,'path');
+  svg.setAttribute('viewBox','0 0 24 24');path.setAttribute('d',iconPaths[kind]);svg.append(path);symbol.append(svg);
+  copy.className='mai-setting-label';title.append(...summary.childNodes);copy.append(title,subtitle);
+  summary.append(symbol,copy);
+  return subtitle;
+ }
+ for(const [selector,kind] of [['#mai-processing-admin','processing'],['#mai-advanced-settings details','storage'],['#mai-pipeline-settings','limits']]){
+  decorateSummary(root.querySelector(selector+'>summary'),kind);
+ }
+ function modelLabel(kind){
+  const field=name=>form.elements[name].value.trim();
+  switch(kind){
+   case 'descriptions': return field('vision.model');
+   case 'ocr': return field('ocr.model');
+   case 'embeddings': return $('mai-embedding-provider').value==='external'?field('embedding.model'):$('mai-embedding-provider').selectedOptions[0]?.textContent;
+   case 'faces': return 'YuNet · SFace';
+   case 'audio': return 'Whisper · '+field('audio.model');
+  }
+ }
  const summaries=new Map();
  for(const [kind,name] of Object.entries({descriptions:'analysis_enabled',ocr:'ocr_enabled',embeddings:'embedding.enabled',faces:'faces.enabled',audio:'audio.enabled'})){
   const input=form.elements[name],summary=input.closest('details').querySelector('summary'),badge=el('span');
+  input.closest('label').classList.add('mai-enable-service');
+  const subtitle=decorateSummary(summary,kind);
   badge.className='mai-stage-status';badge.hidden=true;summary.append(badge);
-  summaries.set(kind,{input,badge});
+  summaries.set(kind,{input,badge,subtitle});
  }
  function pipelineRunning(kind){return processingState?.pipelines?.[kind]?.running??lastStatus?.pipelines?.[kind]?.state==='running';}
  function blockedPipelines(){
@@ -147,7 +233,9 @@ async function init() {
  }
  function updateSaveState(){
   processingExplanation();validateConnections();
-  for(const [kind,{input,badge}] of summaries){
+  for(const [kind,{input,badge,subtitle}] of summaries){
+   const label=config?modelLabel(kind):'';
+   if(subtitle.textContent!==label)subtitle.textContent=label;
    const paused=processingState?.pipelines?.[kind]?.paused;
    const state=!input.checked?'off':paused?'paused':online(kind)===false?'offline':pipelineRunning(kind)?'running':'enabled';
    badge.hidden=!config;
@@ -157,25 +245,93 @@ async function init() {
    }
   }
   const snapshot=formSnapshot(),dirty=savedSnapshot!==null&&snapshot!==savedSnapshot,blocked=dirty?blockedPipelines():[];
-  for(const [last,current,id] of [[embeddingProbeSnapshot,formSnapshot('embedding'),'mai-embedding-result'],[modelProbeSnapshot,snapshot,'mai-model-result']])if(last!==null&&last!==current)$(id).textContent=tr('Eingaben geändert. Verbindung erneut prüfen.');
-  if(modelProbeSnapshot!==null&&modelProbeSnapshot!==snapshot)modelProbe=null;
-  root.querySelectorAll('[data-save-blocked]').forEach(node=>{node.hidden=!blocked.length;node.querySelector('[data-save-blocked-text]').textContent=tr('Zum Speichern zuerst {pipelines} pausieren und den Abschluss der aktuellen Datei abwarten.',{pipelines:blocked.map(kind=>tr({descriptions:'Beschreibungen',ocr:'Texterkennung (OCR)',embeddings:'Visuelle Bildsuche · Embeddings',faces:'Personenerkennung · Gesichter',audio:'Videoton · Gesprochene Inhalte'}[kind])).join(', ')});});
-  if(!dirty)saveError=false;
-  const state=savedSnapshot===null?'loading':saving?'saving':dirty?(saveError?'error':blocked.length?'blocked':'dirty'):'saved';
+  if(embeddingProbeSnapshot!==null&&embeddingProbeSnapshot!==formSnapshot('embedding')){
+   $('mai-embedding-result').textContent=tr('Eingaben geändert. Verbindung erneut prüfen.');
+   $('mai-embedding-result').classList.remove('mai-error');embeddingProbeSnapshot=null;
+  }
+  if(modelProbeSnapshot!==null&&modelProbeSnapshot!==connectionSnapshot()){
+   modelProbe=null;modelProbeSnapshot=null;setProbeMessage('Eingaben geändert. Verbindung erneut prüfen.');
+  }
+  const bar=$('mai-savebar'),block=bar.querySelector('[data-save-blocked]');
+  block.hidden=!blocked.length;
+  if(blocked.length){
+   const reason=tr('Zum Speichern zuerst {pipelines} pausieren und den Abschluss der aktuellen Datei abwarten.',{pipelines:blocked.map(kind=>tr({descriptions:'Beschreibungen',ocr:'Texterkennung (OCR)',embeddings:'Visuelle Bildsuche · Embeddings',faces:'Personenerkennung · Gesichter',audio:'Videoton · Gesprochene Inhalte'}[kind])).join(', ')});
+   const hint=block.querySelector('[data-save-blocked-text]');
+   if(hint.textContent!==reason)hint.textContent=reason;
+  }
+  if(!dirty)saveError='';
+  const state=savedSnapshot===null?'loading':saving||choosingModel?'saving':dirty?(blocked.length?'blocked':saveError?'error':'dirty'):'saved';
   const labels={loading:'Einstellungen werden geladen …',saving:'Wird gespeichert …',dirty:'Ungespeicherte Änderungen',blocked:'Speichern erst nach dem Pausieren möglich',error:'Nicht gespeichert · erneut versuchen',saved:'Gespeichert'};
-  root.querySelectorAll('[data-save-status]').forEach(n=>{n.textContent=tr(labels[state]);n.dataset.state=state;});
-  root.querySelectorAll('button[type="submit"][form="mai-form"],#mai-form button[type="submit"]').forEach(b=>b.disabled=!dirty||saving||choosingModel||settingsBlocked());
-  $('mai-savebar').hidden=!dirty&&!saving;
+  const status=bar.querySelector('[data-save-status]');
+  if(status.dataset.state!==state){
+   status.dataset.state=state;
+   status.textContent=tr(labels[state]);
+  }
+  const error=$('mai-save-error');
+  error.hidden=!saveError;
+  if(error.textContent!==(saveError||''))error.textContent=saveError||'';
+  bar.querySelector('[type=submit]').disabled=!dirty||saving||choosingModel||blocked.length>0;
+  $('mai-discard').disabled=saving||choosingModel;
+  bar.hidden=!dirty&&!saving;
+  if(dirty)$('mai-save-feedback').textContent='';
   $('mai-embedding-test').disabled=savedSnapshot===null||embeddingProbeBusy||saving||choosingModel;
   $('mai-test').disabled=savedSnapshot===null||modelProbeBusy||saving||choosingModel;
+  for(const action of root.querySelectorAll('[data-test-models]')){
+   action.disabled=$('mai-test').disabled||!config?.can_configure_models;
+  }
   $('mai-embedding-test').textContent=tr(embeddingProbeBusy?'Verbindung wird geprüft …':'Verbindung prüfen');
   renderEmbeddingInstall();
   renderFacesInstall();
  }
  root.querySelectorAll('[data-show-processing]').forEach(button=>button.onclick=()=>{workspace.show('settings');$('mai-processing-admin').open=true;$('mai-processing-admin').scrollIntoView({behavior:'smooth',block:'start'});});
- for(const event of ['input','change'])form.addEventListener(event,e=>{if(e.target.name)updateSaveState();});
- function loadForm(){if(!config.audio)config.audio={enabled:false,model:'small',language:'',device:'cpu',compute_type:'int8',cpu_threads:4,timeout_seconds:3600};if(!config.faces)config.faces={enabled:false,cosine_threshold:0.55,detection_threshold:0.9,min_face_size:32,min_group_size:3,max_edge:2048};for(const input of form.elements){if(!input.name)continue;const parts=input.name.split('.');let v=parts.length===2?config[parts[0]]?.[parts[1]]:config[parts[0]];if(input.dataset.defaultPrompt)v=v||config[parts[0]]['default_'+parts[1]];if(input.type==='checkbox')input.checked=Boolean(v);else if(Array.isArray(v))input.value=v.join('\n');else input.value=v??'';} form.querySelectorAll('[data-image-edge]').forEach(i=>i.dispatchEvent(new Event('input')));const allowed=config.can_configure_models;form.elements.user_id.readOnly=true; $('mai-model-settings').querySelectorAll('input,select,button').forEach(i=>i.disabled=!allowed);$('mai-model-settings').querySelectorAll('textarea').forEach(i=>{i.readOnly=!allowed;i.dispatchEvent(new Event('input'));});root.querySelectorAll('#mai-embedding-settings input,#mai-embedding-settings select,[data-model-admin]').forEach(i=>i.disabled=!allowed);root.querySelectorAll('#mai-faces-settings input,#mai-faces-settings select,button[data-faces-install],#mai-audio-settings input,#mai-audio-settings select').forEach(i=>i.disabled=!allowed);processingExplanation(); savedSnapshot=formSnapshot();saveError=false;updateSaveState(); }
+ for(const event of ['input','change'])form.addEventListener(event,e=>{if(e.target.name){saveError='';updateSaveState();}});
+ function loadForm(){if(!config.audio)config.audio={enabled:false,model:'small',language:'',device:'cpu',compute_type:'int8',cpu_threads:4,timeout_seconds:3600};if(!config.faces)config.faces={enabled:false,cosine_threshold:0.55,detection_threshold:0.9,min_face_size:32,min_group_size:3,max_edge:2048};for(const input of form.elements){if(!input.name)continue;const parts=input.name.split('.');let v=parts.length===2?config[parts[0]]?.[parts[1]]:config[parts[0]];if(input.dataset.defaultPrompt)v=v||config[parts[0]]['default_'+parts[1]];if(input.type==='checkbox')input.checked=Boolean(v);else if(Array.isArray(v))input.value=v.join('\n');else input.value=v??'';} form.querySelectorAll('[data-image-edge]').forEach(i=>i.dispatchEvent(new Event('input')));const allowed=config.can_configure_models;form.elements.user_id.readOnly=true; $('mai-model-settings').querySelectorAll('input,select,button').forEach(i=>i.disabled=!allowed);$('mai-model-settings').querySelectorAll('textarea').forEach(i=>{i.readOnly=!allowed;i.dispatchEvent(new Event('input'));});root.querySelectorAll('#mai-embedding-settings input,#mai-embedding-settings select,[data-model-admin]').forEach(i=>i.disabled=!allowed);root.querySelectorAll('#mai-faces-settings input,#mai-faces-settings select,button[data-faces-install],#mai-audio-settings input,#mai-audio-settings select').forEach(i=>i.disabled=!allowed);processingExplanation(); savedSnapshot=formSnapshot();saveError='';updateSaveState(); }
+ let feedbackTimer;
+ function saveFeedback(text){
+  const note=$('mai-save-feedback');
+  clearTimeout(feedbackTimer);note.textContent=tr(text);
+  feedbackTimer=setTimeout(()=>{note.textContent='';},2800);
+ }
+ $('mai-discard').addEventListener('click',()=>{
+  if(!config||saving||choosingModel)return;
+  for(const kind of ['vision','ocr']){
+   const group=config[kind];
+   if(form.elements[kind+'.url'].value!==group.url||form.elements[kind+'.api_key'].value||form.elements[kind+'.clear_api_key'].checked)
+    $('mai-'+kind+'-models').replaceChildren();
+  }
+  loadForm();message('');saveFeedback('Änderungen verworfen');
+  if(lastStatus)embeddingSetupStatus(lastStatus);
+ });
+ // Reveal collapsed panels before native validation tries to focus a field.
+ form.addEventListener('invalid',event=>{
+  for(let parent=event.target.parentElement;parent&&parent!==form;parent=parent.parentElement){
+   if(parent.tagName==='DETAILS')parent.open=true;
+  }
+ },true);
+ const bar=$('mai-savebar'),scrollPane=$('mai-settings-scroll');
+ const layout=new ResizeObserver(()=>{
+  root.style.setProperty('--mai-save-height',bar.offsetHeight+'px');
+  const field=document.activeElement;
+  if(bar.hidden||!scrollPane.contains(field))return;
+  const bounds=field.getBoundingClientRect();
+  if(bounds.bottom>bar.getBoundingClientRect().top-10||bounds.top<Math.max(0,scrollPane.getBoundingClientRect().top))
+   field.scrollIntoView({block:'center'});
+ });
+ layout.observe(bar);layout.observe(scrollPane);
+ // The on-screen keyboard can shrink just the visual viewport on mobile.
+ const viewport=window.visualViewport;
+ function keyboardInset(){
+  const inset=viewport&&viewport.scale===1?Math.max(0,innerHeight-viewport.height-viewport.offsetTop):0;
+  root.style.setProperty('--mai-keyboard',inset+'px');
+ }
+ viewport?.addEventListener('resize',keyboardInset);
+ viewport?.addEventListener('scroll',keyboardInset);
+ keyboardInset();
  async function saveForm(){
+  try{return await submitSettings();}
+  catch(error){saveError=error.message;updateSaveState();return false;}
+ }
+ async function submitSettings(){
   if(!config||saving||choosingModel)return false;if(savedSnapshot===formSnapshot())return true;if(settingsBlocked()||!form.reportValidity())return false;
   const submittedSnapshot=formSnapshot(),v=formConfig();
   let embeddingChangeId='',embeddingChangeMode='',embeddingAutoRebuild=false;
@@ -186,7 +342,7 @@ async function init() {
    const choice=preview.compatible?{mode:'keep',rebuild:false}:await chooseEmbeddingChange(preview);if(!choice||formSnapshot()!==submittedSnapshot)return false;
    embeddingChangeId=preview.config_id;embeddingChangeMode=choice.mode;embeddingAutoRebuild=choice.rebuild;}finally{choosingModel=false;updateSaveState();}
   }
-  saving=true;saveError=false;updateSaveState();
+  saving=true;saveError='';updateSaveState();
   try{config=await api('config',{config:v,embedding_change_id:embeddingChangeId,embedding_change_mode:embeddingChangeMode,embedding_auto_rebuild:embeddingAutoRebuild});
    if(formSnapshot()===submittedSnapshot)loadForm();
    else{
@@ -199,11 +355,11 @@ async function init() {
     }
     savedSnapshot=JSON.stringify(submitted);
    }
-   message('');return true;}
-  catch(e){saveError=true;message(e.message,true);return false;}
+   message('');if(formSnapshot()===savedSnapshot)saveFeedback('Gespeichert');return true;}
+  catch(e){saveError=e.message;return false;}
   finally{saving=false;updateSaveState();}
  }
- form.addEventListener('submit',async e=>{e.preventDefault();try{await saveForm();}catch(error){message(error.message,true);}});
+ form.addEventListener('submit',e=>{e.preventDefault();saveForm();});
  function chooseEmbeddingChange(preview){
   const dialog=$('mai-embedding-change');$('mai-embedding-change-title').textContent=tr(preview.compatibility==='unverified'?'Embedding-Dienst prüfen':'Embedding-Modell wechseln');$('mai-embedding-change-text').textContent=preview.compatibility==='unverified'?tr('Der Vektorraum konnte noch nicht geprüft werden. Das beweist keinen Modellwechsel. Prüfe die Verbindung; vorhandene Vektoren bleiben beim Abbrechen erhalten.'):tr('Zurücksetzen löscht sofort alle Bildvektoren aller Benutzer und den lokalen Vektor-Verarbeitungsspeicher. Betroffene Dateien: {files} · Konten: {accounts}. Die Bildsuche füllt sich beim Neuaufbau wieder.',{files:Number(preview.files).toLocaleString(i18n.language),accounts:preview.accounts});
   const unverified=preview.compatibility==='unverified',keep=$('mai-embedding-change-keep');
@@ -279,39 +435,92 @@ async function init() {
   finally{installBusy=false;renderEmbeddingInstall();}
  }));
  form.addEventListener('invalid',e=>{const view=e.target.closest('[data-view]');if(view)workspace.show(view.dataset.view);for(let p=e.target.parentElement;p&&p!==root;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;},true);
+ // A schedule, description prompt or audio edit does not invalidate a server check.
+ function connectionSnapshot(){
+  return JSON.stringify(['vision','ocr'].map(stage=>['url','model','transport','api_key','clear_api_key'].map(key=>{
+   const input=form.elements[stage+'.'+key];
+   return input.type==='checkbox'?input.checked:input.value;
+  })));
+ }
+ const hint=$('mai-connection-hint'),initialHint=hint.textContent;
+ function setProbeMessage(text,error=false){
+  const result=$('mai-model-result');
+  hint.textContent=initialHint;
+  for(const note of root.querySelectorAll('.mai-probe-feedback')){
+   note.textContent=tr(text);note.classList.toggle('mai-error',error);delete note.dataset.connected;
+  }
+  result.textContent=tr(text);result.classList.toggle('mai-error',error);
+ }
  function renderModels(){
   if(!modelProbe)return;
-  const result=$('mai-model-result');result.replaceChildren();
-  result.append(el('p',tr('Geprüft: {time}',{time:new Date(modelProbe.checked_at*1000).toLocaleString(i18n.language)})));
+  const result=$('mai-model-result');
+  const expanded=new Set([...result.querySelectorAll('details[open]')].map(card=>card.dataset.stage));
+  result.replaceChildren();result.classList.remove('mai-error');
+  const time=new Date(modelProbe.checked_at*1000);
+  hint.textContent=tr('Geprüft: {time}',{time:time.toLocaleString(i18n.language,{dateStyle:'medium',timeStyle:'short'})});
   const cards=el('div');cards.className='mai-model-checks';
   const errors={connection_failed:'Verbindung fehlgeschlagen oder Zeitüberschreitung.',authentication_failed:'Authentifizierung am Modellserver fehlgeschlagen.',response_too_large:'Modellserver-Antwort ist zu groß.',invalid_response:'Modellserver liefert keine gültige Modellliste.',server_error:'Modellserver meldet einen Fehler.'};
   const number=x=>Number(x).toLocaleString(i18n.language);
-  for(const stage of ['vision','ocr']){
-   const info=modelProbe[stage],card=el('section');
+  const stages=['vision','ocr'];
+  for(const stage of stages){
+   const info=modelProbe[stage];
    const choices=new Set([...(info.loaded_models||[]).map(model=>model.instance_id),...(info.models||[])]);
    $('mai-'+stage+'-models').replaceChildren(...Array.from(choices).filter(Boolean).map(id=>new Option(id,id)));
-   card.className='mai-model-check';card.append(el('h4',stageName(stage)));
-   const state=el('p',!info.reachable?(errors[info.error]||'Verbindung fehlgeschlagen oder Zeitüberschreitung.'):!info.available?'Konfiguriertes Modell nicht verfügbar.':info.vision===false?'Das Modell unterstützt keine Bilder. Wähle ein Modell mit Bildunterstützung.':info.loaded===true?'Verbunden · Modell geladen':info.loaded===false?'Verbunden · Modell nicht geladen':'Verbunden · Ladestatus unbekannt');
-   if(!info.reachable||!info.available||info.vision===false||info.loaded===false)state.className='mai-error';card.append(state);
+  }
+  // Pixel budgets differ between image analysis and OCR even on a shared endpoint.
+  const {model_max_pixels:visionBudget,...visionInfo}=modelProbe.vision;
+  const {model_max_pixels:ocrBudget,...ocrInfo}=modelProbe.ocr;
+  const combined=['url','model','transport'].every(key=>form.elements['vision.'+key].value===form.elements['ocr.'+key].value)
+   &&JSON.stringify(visionInfo)===JSON.stringify(ocrInfo);
+  for(const stage of combined?['vision']:stages){
+   const info=modelProbe[stage],card=el('details'),summary=el('summary');
+   card.className='mai-model-check';card.dataset.stage=stage;card.open=expanded.has(stage);
+   const problem=!info.reachable?(errors[info.error]||'Verbindung fehlgeschlagen oder Zeitüberschreitung.'):!info.available?'Konfiguriertes Modell nicht verfügbar.':info.vision===false?'Das Modell unterstützt keine Bilder. Wähle ein Modell mit Bildunterstützung.':'';
+   const label=combined?tr('Bildanalyse und OCR'):stageName(stage);
+   const title=el('span'),model=info.configured_model||form.elements[stage+'.model'].value;
+   title.className='mai-checked-service';title.append(el('strong',label,true));
+   const context=info.context_length?number(info.context_length)+' '+tr('Tokens'):'';
+   title.append(el('small',[model,context].filter(Boolean).join(' · '),true));
+   const badge=el('span',problem?'Prüfung fehlgeschlagen':info.loaded===true?'Modell geladen':info.loaded===false?'Modell nicht geladen':'Verbunden · Ladestatus unbekannt');
+   badge.className='mai-stage-status';badge.dataset.state=problem||info.loaded===false?'offline':info.loaded?'enabled':'unknown';
+   for(const kind of combined?stages:[stage]){
+    const note=root.querySelector('[data-model-stage="'+kind+'"] .mai-probe-feedback');
+    note.textContent=problem?tr(problem):badge.textContent;note.dataset.connected=String(badge.dataset.state==='enabled');
+    note.classList.toggle('mai-error',badge.dataset.state==='offline');
+   }
+   summary.append(title,badge);card.append(summary);
+   const details=el('div');details.className='mai-model-facts';
    const list=el('dl');const item=(label,value)=>list.append(el('dt',label),el('dd',value,true));
-   item('Konfiguriertes Modell',info.configured_model);
+   item('Konfiguriertes Modell',model);
    if(info.reachable){
-    item('Geladener Kontext',info.context_length?number(info.context_length)+' '+tr('Tokens'):tr('Nicht gemeldet'));
+    item('Geladener Kontext',context||tr('Nicht gemeldet'));
     item('Modellmaximum',info.max_context_length?number(info.max_context_length)+' '+tr('Tokens'):tr('Nicht gemeldet'));
     item('Bilder unterstützt',info.vision===true?tr('Ja'):info.vision===false?tr('Nein'):tr('Nicht gemeldet'));
     if(info.quantization)item('Quantisierung',info.quantization);
     if(info.architecture)item('Architektur',info.architecture);
    }
-   card.append(list);
-   if(info.loaded_models?.length){card.append(el('p','Aktuell geladene Modelle'));const loaded=el('ul');for(const m of info.loaded_models){loaded.append(el('li',m.name+' · '+m.instance_id+' · '+(m.context_length?tr('{tokens} Tokens geladen',{tokens:number(m.context_length)}):tr('Kontextgröße nicht gemeldet')),true));}card.append(loaded);}
-   if(info.source==='openai'&&info.reachable)card.append(el('p','Dieser Server meldet keine geladenen Instanzen oder Kontextgrößen.'));
+   details.append(list);
+   if(info.loaded_models?.length){
+    details.append(el('strong','Aktuell geladene Modelle'));
+    const loaded=el('ul');
+    for(const m of info.loaded_models)loaded.append(el('li',[m.name,m.instance_id,m.context_length?tr('{tokens} Tokens geladen',{tokens:number(m.context_length)}):tr('Kontextgröße nicht gemeldet')].filter(Boolean).join(' · '),true));
+    details.append(loaded);
+   }
+   if(info.source==='openai'&&info.reachable)details.append(el('p','Dieser Server meldet keine geladenen Instanzen oder Kontextgrößen.'));
+   card.append(details);
+   if(problem){
+    const reason=el('p',problem);reason.className='mai-error';details.prepend(reason);card.open=true;
+   }
    if(info.loaded&&info.context_length&&['qwen35','qwen3vl','qwen3_vl'].includes(info.architecture)){
-    const pixels=Number(form.elements[stage+'.model_max_pixels']?.value)||info.model_max_pixels;
-    const count=stage==='vision'?(Number(form.elements['video.frame_count']?.value)||modelProbe.video_frames):(Number(form.elements['ocr.max_batch_images']?.value)||modelProbe.ocr_batch_images);
-    if(pixels>0){const perImage=Math.ceil(pixels/1024),total=count*perImage,remaining=info.context_length-total;
-     card.append(el('p',tr(stage==='vision'?'{count} Video-Frames benötigen bis zu {tokens} Bild-Tokens.':'{count} OCR-Bilder benötigen bis zu {tokens} Bild-Tokens.',{count,tokens:number(total)})));
-     const space=el('p',remaining>0?tr('{tokens} Tokens bleiben vor Prompt, Denkprozess und Antwort.',{tokens:number(remaining)}):tr('Die gewählte Bildanzahl überschreitet bereits den geladenen Kontext.'));if(remaining<=0)space.className='mai-error';card.append(space);
-     card.append(el('p',tr('Rechnerisch bis zu {count} Bilder ohne Prompt und Ausgabe. Schätzung anhand des eingestellten Qwen-Pixelbudgets.',{count:Math.floor(info.context_length/perImage)})));
+    for(const kind of combined?stages:[stage]){
+     const pixels=Number(form.elements[kind+'.model_max_pixels']?.value??(kind==='vision'?visionBudget:ocrBudget));
+     const count=kind==='vision'?(Number(form.elements['video.frame_count']?.value)||modelProbe.video_frames):(Number(form.elements['ocr.max_batch_images']?.value)||modelProbe.ocr_batch_images);
+     if(!(pixels>0&&count>0))continue;
+     const perImage=Math.ceil(pixels/1024),total=count*perImage,remaining=info.context_length-total;
+     details.append(el('p',tr(kind==='vision'?'{count} Video-Frames benötigen bis zu {tokens} Bild-Tokens.':'{count} OCR-Bilder benötigen bis zu {tokens} Bild-Tokens.',{count,tokens:number(total)})));
+     const space=el('p',remaining>0?tr('{tokens} Tokens bleiben vor Prompt, Denkprozess und Antwort.',{tokens:number(remaining)}):tr('Die gewählte Bildanzahl überschreitet bereits den geladenen Kontext.'));
+     if(remaining<=0){space.className='mai-error';card.open=true;}details.append(space);
+     details.append(el('p',tr('Rechnerisch bis zu {count} Bilder ohne Prompt und Ausgabe. Schätzung anhand des eingestellten Qwen-Pixelbudgets.',{count:Math.floor(info.context_length/perImage)})));
     }
    }
    cards.append(card);
@@ -320,10 +529,15 @@ async function init() {
  }
  $('mai-test').addEventListener('click',async()=>{
   if(!config||modelProbeBusy||saving||choosingModel||!form.reportValidity())return;
-  const snapshot=formSnapshot();modelProbeBusy=true;modelProbeSnapshot=snapshot;modelProbe=null;$('mai-model-result').textContent=tr('Verbindung und Modellstatus werden geprüft …');updateSaveState();
-  try{const result=await api('test',{config:formConfig()});if(formSnapshot()!==snapshot)return;modelProbe=result;renderModels();}
-  catch(e){if(formSnapshot()===snapshot)$('mai-model-result').textContent=e.message;}
-  finally{modelProbeBusy=false;updateSaveState();}
+  const snapshot=connectionSnapshot(),button=$('mai-test');
+  modelProbeBusy=true;modelProbeSnapshot=snapshot;modelProbe=null;
+  setProbeMessage('Verbindung und Modellstatus werden geprüft …');button.setAttribute('aria-busy','true');updateSaveState();
+  try{
+   const result=await api('test',{config:formConfig()});
+   if(connectionSnapshot()!==snapshot)return;
+   modelProbeSnapshot=snapshot;modelProbe=result;renderModels();
+  }catch(e){if(connectionSnapshot()===snapshot)setProbeMessage(e.message,true);}
+  finally{modelProbeBusy=false;button.removeAttribute('aria-busy');updateSaveState();}
  });
  for(const name of ['video.frame_count','vision.model_max_pixels','ocr.model_max_pixels','ocr.max_batch_images'])form.elements[name].addEventListener('input',renderModels);
  const stageName=s=>tr({vision:'Bildanalyse',ocr:'Texterkennung'}[s]||s);
@@ -413,7 +627,11 @@ async function init() {
  api('config').then(c=>{canManage=true;config=c;loadForm();workspace.start();status();}).catch(e=>message(e.status===403?'Nur Administratoren dürfen diese Einstellungen öffnen.':e.message,true));
  let polling=false;
  const timer=setInterval(async()=>{
-  if(!document.contains(root)){clearInterval(timer);return;}
+  if(!document.contains(root)){
+   clearInterval(timer);layout.disconnect();
+   viewport?.removeEventListener('resize',keyboardInset);viewport?.removeEventListener('scroll',keyboardInset);
+   return;
+  }
   if(polling||!canManage||document.hidden)return;
   polling=true;try{await status();}finally{polling=false;}
  },5000);

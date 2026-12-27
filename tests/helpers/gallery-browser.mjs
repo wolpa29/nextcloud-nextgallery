@@ -30,7 +30,7 @@ function renderShell() {
  return shell = result.stdout;
 }
 
-export async function galleryFixture(t,{total=9,width=1100,height=850,items=null,browserName=process.env.PLAYWRIGHT_BROWSER||'chromium'}={}) {
+export async function galleryFixture(t,{total=9,width=1100,height=850,items=null,browserName=process.env.PLAYWRIGHT_BROWSER||'chromium',persistBlobs=false}={}) {
  const engine = browserName === 'firefox' ? firefox : (browserName === 'webkit' ? webkit : chromium);
  if (!engine) { t.skip(`${browserName} unavailable; the required browser CI job installs it`); return; }
  const launchOptions = {headless:true};
@@ -42,16 +42,21 @@ export async function galleryFixture(t,{total=9,width=1100,height=850,items=null
  } else if (browserName === 'webkit') {
   launchOptions.executablePath = process.env.PLAYWRIGHT_WEBKIT_EXECUTABLE || undefined;
  }
+ // WebKit's private profile rejects IndexedDB blob writes. An empty path
+ // creates a disposable profile only for tests that actually store photos.
+ const diskProfile=persistBlobs&&browserName==='webkit';
  let browser;
  try {
-  browser = await engine.launch(launchOptions);
+  browser = diskProfile
+   ? await engine.launchPersistentContext('',{...launchOptions,viewport:{width,height}})
+   : await engine.launch(launchOptions);
  } catch (error) {
   if (process.env.REQUIRE_BROWSER_TESTS === '1') throw error;
   t.skip(`${browserName} launch failed: ${error.message}`);
   return;
  }
  t.after(()=>browser.close());
- const page = await browser.newPage({viewport:{width,height}});
+ const page = diskProfile ? (browser.pages()[0]||await browser.newPage()) : await browser.newPage({viewport:{width,height}});
  page.setDefaultTimeout(6000);
  const errors=[];page.on('pageerror',error=>errors.push(error.message));
  t.after(()=>{if(errors.length)throw Error(errors.join('\n'));});

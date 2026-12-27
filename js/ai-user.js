@@ -121,16 +121,88 @@ async function init(){
   refreshing=(async()=>{try{const wasRunning=Boolean(status)&&running();[config,status]=await Promise.all([api('config'),api('status').then(value=>{statusClock={time:Number(value.server_time)||Date.now()/1000,receivedAt:performance.now()};return value;})]);if(pollError)message('');if(!selectionDraft||(!selectionDirty()&&!selectionBusy&&JSON.stringify(selectionFromConfig())!==selectionSaved))loadSelection();render();if(wasRunning&&!running())loadInventory(true);}catch(e){message(e.message,true);pollError=true;}finally{refreshing=null;}})();
   return refreshing;
  }
- function selectionFromConfig(){const f=config.faces_filters||{};return {folders:[...config.folders],exclude_folders:[...config.exclude_folders],folder_stages:Object.fromEntries(config.folders.map(path=>[path,[...(config.folder_stages?.[path]||DEFAULT_STAGES)]])),enabled:config.schedule.enabled,schedule_time:config.schedule.time,timezone:config.schedule.timezone,faces_filters:{min_face_area:Number(f.min_face_area??DEFAULT_FACES_FILTERS.min_face_area),min_sharpness:Number(f.min_sharpness??DEFAULT_FACES_FILTERS.min_sharpness),min_group_photos:Math.round(Number(f.min_group_photos??DEFAULT_FACES_FILTERS.min_group_photos))}};}
+ const selectionForm=$('mai-user-selection-form'),timeZone=selectionForm.elements.timezone;
+ const saveBar=$('mai-user-selection-bar'),saveHint=$('mai-user-selection-hint'),saveStatus=$('mai-user-selection-status');
+ const zones=new Set(Array.from(timeZone.list?.options||[],option=>option.value).filter(value=>/^[A-Za-z]/.test(value)));
+ let selectionError='',noticeTimer=null;
+ // Mobile keyboards can resize just the visual viewport. Keep the active
+ // input in the scrollable area as either the keyboard or save row opens.
+ const viewport=window.visualViewport;
+ function keyboardInset(){
+  const inset=viewport&&viewport.scale===1?Math.max(0,innerHeight-viewport.height-viewport.offsetTop):0;
+  root.style.setProperty('--mai-keyboard',inset+'px');
+ }
+ viewport?.addEventListener('resize',keyboardInset);
+ viewport?.addEventListener('scroll',keyboardInset);
+ keyboardInset();
+ const scrollPane=$('mai-personal-scroll');
+ new ResizeObserver(()=>{
+  const field=document.activeElement;
+  if(!selectionForm.contains(field))return;
+  const bounds=scrollPane.getBoundingClientRect(),rect=field.getBoundingClientRect();
+  if(rect.bottom>bounds.bottom||rect.top<bounds.top)field.scrollIntoView({block:'nearest'});
+ }).observe(scrollPane);
+ function checkTimeZone(){timeZone.setCustomValidity(zones.size&&timeZone.value&&!zones.has(timeZone.value)?tr('Wähle eine Zeitzone aus der Liste.'):'');}
+ function selectionFromConfig(){
+  const f=config.faces_filters||{};
+  return {
+   folders:[...config.folders],exclude_folders:[...config.exclude_folders],
+   folder_stages:Object.fromEntries(config.folders.map(path=>[path,STAGES.filter(kind=>hasStage(config,path,kind))])),
+   enabled:config.schedule.enabled,schedule_time:config.schedule.time,timezone:config.schedule.timezone,
+   faces_filters:{
+    min_face_area:Number(f.min_face_area??DEFAULT_FACES_FILTERS.min_face_area),
+    min_sharpness:Number(f.min_sharpness??DEFAULT_FACES_FILTERS.min_sharpness),
+    min_group_photos:Number(f.min_group_photos??DEFAULT_FACES_FILTERS.min_group_photos)
+   }
+  };
+ }
  function selectionDirty(){return selectionDraft&&JSON.stringify(selectionDraft)!==selectionSaved;}
- function loadSelection(){selectionDraft=selectionFromConfig();selectionSaved=JSON.stringify(selectionDraft);const form=$('mai-user-selection-form');form.elements.enabled.checked=selectionDraft.enabled;form.elements.schedule_time.value=selectionDraft.schedule_time;form.elements.timezone.value=selectionDraft.timezone;checkTimeZone();if(form.elements.faces_min_face_area)form.elements.faces_min_face_area.value=Number((selectionDraft.faces_filters.min_face_area*100).toFixed(4));if(form.elements.faces_min_sharpness)form.elements.faces_min_sharpness.value=selectionDraft.faces_filters.min_sharpness;if(form.elements.faces_min_group_photos)form.elements.faces_min_group_photos.value=selectionDraft.faces_filters.min_group_photos;renderFolderSelection();}
- function renderFolderSelection(){for(const [key,id] of [['folders','mai-user-included'],['exclude_folders','mai-user-excluded']]){const list=$(id);list.replaceChildren();for(const path of selectionDraft[key]){const row=node('li'),label=node('span',path==='/'?tr('Alle meine Dateien'):path),remove=node('button',tr('Entfernen'));remove.type='button';remove.setAttribute('aria-label',tr('Ordner entfernen: {path}',{path}));remove.disabled=key==='folders'&&selectionDraft[key].length===1;remove.onclick=()=>{selectionDraft[key]=selectionDraft[key].filter(p=>p!==path);if(key==='folders')delete selectionDraft.folder_stages[path];renderFolderSelection();render();};row.append(label);if(key==='folders'){row.append(stageChoices(path));const delBtn=node('button',tr('KI-Ergebnisse verwalten …'));delBtn.type='button';delBtn.className='mai-folder-delete-btn';delBtn.onclick=()=>openScopeDelete({folder:path,label:path==='/'?tr('Alle meine Dateien'):path});row.append(delBtn);}row.append(remove);list.append(row);}if(!list.childElementCount)list.append(node('li',tr('Keine Ordner ausgeschlossen.')));}updateStageLocks();}
+ function loadSelection(){
+  selectionDraft=selectionFromConfig();selectionSaved=JSON.stringify(selectionDraft);selectionError='';
+  const fields=selectionForm.elements;
+  fields.enabled.checked=selectionDraft.enabled;
+  fields.schedule_time.value=selectionDraft.schedule_time;
+  timeZone.value=selectionDraft.timezone;checkTimeZone();
+  fields.faces_min_face_area.value=Number((selectionDraft.faces_filters.min_face_area*100).toPrecision(14));
+  fields.faces_min_sharpness.value=selectionDraft.faces_filters.min_sharpness;
+  fields.faces_min_group_photos.value=selectionDraft.faces_filters.min_group_photos;
+  renderFolderSelection();
+ }
+ function renderFolderSelection(){
+  for(const [key,id] of [['folders','mai-user-included'],['exclude_folders','mai-user-excluded']]){
+   const list=$(id);list.replaceChildren();
+   for(const path of selectionDraft[key]){
+    const row=node('li'),label=path==='/'?tr('Alle meine Dateien'):path,actions=node('div');
+    actions.className='mai-folder-actions';
+    row.append(node('span',label));
+    if(key==='folders'){
+     row.append(stageChoices(path));
+     const manage=node('button',tr('KI-Ergebnisse verwalten …'));
+     manage.type='button';manage.className='mai-folder-delete-btn';
+     manage.onclick=()=>openScopeDelete({folder:path,label});
+     actions.append(manage);
+    }
+    const remove=node('button',tr('Entfernen'));remove.type='button';
+    remove.setAttribute('aria-label',tr('Ordner entfernen: {path}',{path}));
+    remove.disabled=key==='folders'&&selectionDraft[key].length===1;
+    remove.onclick=()=>{
+     selectionDraft[key]=selectionDraft[key].filter(p=>p!==path);
+     if(key==='folders')delete selectionDraft.folder_stages[path];
+     selectionError='';renderFolderSelection();render();
+     root.querySelector('[data-pick-folder="'+key+'"]').focus({preventScroll:true});
+    };
+    actions.append(remove);row.append(actions);list.append(row);
+   }
+   if(!list.childElementCount)list.append(node('li',tr('Keine Ordner ausgeschlossen.')));
+  }
+  updateStageLocks();
+ }
  // One checkbox per pipeline; at least one stays ticked, otherwise the folder would be an exclusion.
- function stageChoices(path){const box=node('div'),inputs=[];box.className='mai-folder-stages';box.setAttribute('role','group');box.setAttribute('aria-label',tr('Verarbeitung für {path}',{path:path==='/'?tr('Alle meine Dateien'):path}));for(const [stage,title] of [['descriptions','Beschreibung'],['ocr','Texterkennung'],['embeddings','Bildsuche'],['faces','Personen'],['audio','Videoton']]){const label=node('label'),input=node('input');label.className='mai-check';input.type='checkbox';input.dataset.stage=stage;input.dataset.path=path;input.checked=Boolean(selectionDraft.folder_stages[path]?.includes(stage));input.onchange=()=>{selectionDraft.folder_stages[path]=inputs.filter(i=>i.checked).map(i=>i.dataset.stage);render();};inputs.push(input);label.append(input,tr(title));box.append(label);}return box;}
+ function stageChoices(path){const box=node('div'),inputs=[];box.className='mai-folder-stages';box.setAttribute('role','group');box.setAttribute('aria-label',tr('Verarbeitung für {path}',{path:path==='/'?tr('Alle meine Dateien'):path}));for(const [stage,title] of [['descriptions','Beschreibung'],['ocr','Texterkennung'],['embeddings','Bildsuche'],['faces','Personen'],['audio','Videoton']]){const label=node('label'),input=node('input');label.className='mai-check';input.type='checkbox';input.dataset.stage=stage;input.dataset.path=path;input.checked=Boolean(selectionDraft.folder_stages[path]?.includes(stage));input.onchange=()=>{selectionError='';selectionDraft.folder_stages[path]=inputs.filter(i=>i.checked).map(i=>i.dataset.stage);render();};inputs.push(input);label.append(input,tr(title));box.append(label);}return box;}
  function laneBusy(kind){const v=lane(kind);return v.state==='running'||Boolean(v.control?.requested)||Boolean(v.control?.reset_requested);}
  // Mirrors Settings::laneSelection: where one pipeline applies, ignoring folders that only repeat their parent's choice.
  function parentFolder(selection,path){let best=null;for(const other of selection.folders)if(other!==path&&(other==='/'||path.startsWith(other+'/'))&&(best===null||other.length>best.length))best=other;return best;}
- function hasStage(selection,folder,kind){return (selection.folder_stages[folder]||DEFAULT_STAGES).includes(kind);}
+ function hasStage(selection,folder,kind){return (selection.folder_stages?.[folder]||DEFAULT_STAGES).includes(kind);}
  function laneSelection(selection,kind){const choices={};for(const folder of [...selection.folders].sort()){const parent=parentFolder(selection,folder),own=hasStage(selection,folder,kind);if(own!==(parent!==null&&hasStage(selection,parent,kind)))choices[folder]=own;}return JSON.stringify([choices,Object.keys(choices).length?[...selection.exclude_folders].sort():[],kind==='faces'?selection.faces_filters:null]);}
  function selectionConflicts(){if(!selectionDirty()||!status)return [];const saved=JSON.parse(selectionSaved);return STAGES.filter(kind=>laneBusy(kind)&&laneSelection(saved,kind)!==laneSelection(selectionDraft,kind));}
  // A running or queued pipeline keeps its choice for saved folders; at least one stage stays ticked per folder.
@@ -144,27 +216,88 @@ async function init(){
     const stage=input.dataset.stage,label=input.closest('label'),off=!active[stage],last=checked.length===1&&input.checked;
     const busy=laneBusy(stage)&&saved.folders.includes(input.dataset.path);
     // Keep an opt-out possible when the admin switched off a saved stage.
-    input.disabled=busy||last||(off&&!input.checked);
+    input.disabled=busy||last||(off&&!input.checked&&!saved.folder_stages[input.dataset.path]?.includes(stage));
     label.classList.toggle('mai-stage-busy',busy);
     label.classList.toggle('mai-stage-off',off);
     input.title=label.title=busy?tr('{stage} läuft gerade oder ist eingeplant. Zum Ändern zuerst pausieren und das Ende der aktuellen Datei abwarten.',{stage:tr(STAGE_TITLES[stage])}):off?tr('Vom Administrator deaktiviert'):last?tr('Wähle mindestens eine Verarbeitung pro Ordner.'):'';
    }
   }
  }
- function renderSelection(){if(!selectionDraft)return;const conflicts=selectionConflicts(),locked=conflicts.length>0;const dirty=selectionDirty();$('mai-user-selection-fields').disabled=selectionBusy;updateStageLocks();$('mai-user-selection-save').disabled=selectionBusy||locked||!dirty;$('mai-user-selection-discard').hidden=!dirty;$('mai-user-selection-discard').disabled=selectionBusy;$('mai-user-selection-status').textContent=tr(selectionBusy?'Wird gespeichert …':dirty?'Ungespeicherte Änderungen':'Gespeichert');$('mai-user-selection-hint').textContent=locked?tr('Diese Änderung betrifft eine laufende Verarbeitung ({pipelines}). Bitte zuerst pausieren und das Ende der aktuellen Datei abwarten.',{pipelines:conflicts.map(kind=>tr(STAGE_TITLES[kind])).join(', ')}):tr(dirty?'Speichere deine Ordnerauswahl, bevor du einen Lauf startest.':'Auswahländerungen löschen keine vorhandenen KI-Daten.');}
- $('mai-user-edit-selection').onclick=()=>{if(root.closest('.mai-shell').dataset.embedded==='true'){history.replaceState(null,'','#selection');show();}else location.hash='selection';};
- $('mai-user-selection-discard').onclick=()=>{loadSelection();render();};
- const selectionForm=$('mai-user-selection-form'),timeZone=selectionForm.elements.timezone;
- const zones=new Set(Array.from(timeZone.list?.options||[],option=>option.value).filter(value=>/^[A-Za-z]/.test(value)));
- function checkTimeZone(){timeZone.setCustomValidity(zones.size&&timeZone.value&&!zones.has(timeZone.value)?tr('Wähle eine Zeitzone aus der Liste.'):'');}
- selectionForm.addEventListener('invalid',event=>{const section=event.target.closest('details');if(section)section.open=true;},true);
- selectionForm.oninput=()=>{
-  checkTimeZone();const form=$('mai-user-selection-form');const cur=selectionDraft?.faces_filters||DEFAULT_FACES_FILTERS;let area=cur.min_face_area,sharpness=cur.min_sharpness,groupPhotos=cur.min_group_photos;if(form.elements.faces_min_face_area&&form.elements.faces_min_face_area.value!==''){const val=Number(form.elements.faces_min_face_area.value)/100;if(Number.isFinite(val))area=Math.min(0.1,Math.max(0,Math.round(val*10000)/10000));}if(form.elements.faces_min_sharpness&&form.elements.faces_min_sharpness.value!==''){const val=Number(form.elements.faces_min_sharpness.value);if(Number.isFinite(val))sharpness=Math.min(10000,Math.max(0,val));}if(form.elements.faces_min_group_photos&&form.elements.faces_min_group_photos.value!==''){const val=Math.round(Number(form.elements.faces_min_group_photos.value));if(Number.isFinite(val))groupPhotos=Math.min(20,Math.max(1,val));}Object.assign(selectionDraft,{enabled:form.elements.enabled.checked,schedule_time:form.elements.schedule_time.value,timezone:form.elements.timezone.value,faces_filters:{min_face_area:area,min_sharpness:sharpness,min_group_photos:groupPhotos}});render();};
- $('mai-user-selection-form').onsubmit=async event=>{event.preventDefault();if(selectionBusy||!selectionDirty()||selectionConflicts().length)return;selectionBusy=true;render();try{config=await api('config',{config:selectionDraft});loadSelection();path='';message('Auswahl gespeichert.');if(view==='library')await loadFiles(false);await refresh(true);}catch(e){message(e.message,true);}finally{selectionBusy=false;render();}};
+ function renderSelection(){
+  if(!selectionDraft)return;
+  const conflicts=selectionConflicts(),locked=conflicts.length>0,dirty=selectionDirty();
+  $('mai-user-selection-fields').disabled=selectionBusy;updateStageLocks();
+  $('mai-user-selection-save').disabled=selectionBusy||locked||!dirty;
+  $('mai-user-selection-discard').disabled=selectionBusy;
+  saveBar.hidden=!dirty;
+  saveBar.dataset.state=selectionBusy?'saving':locked?'blocked':selectionError?'error':'dirty';
+  if(dirty&&saveStatus.textContent)saveStatus.textContent='';
+  const hint=selectionBusy?tr('Wird gespeichert …'):locked?
+   tr('Diese Änderung betrifft eine laufende Verarbeitung ({pipelines}). Bitte zuerst pausieren und das Ende der aktuellen Datei abwarten.',{pipelines:conflicts.map(kind=>tr(STAGE_TITLES[kind])).join(', ')}):
+   selectionError||tr('Ungespeicherte Änderungen');
+  if(saveHint.textContent!==hint)saveHint.textContent=hint;
+  const summaries={
+   exclusions:number(selectionDraft.exclude_folders.length),
+   schedule:selectionDraft.enabled?[selectionDraft.schedule_time,selectionDraft.timezone].join(' · '):tr('Deaktiviert'),
+   'faces-filters':tr(Object.keys(DEFAULT_FACES_FILTERS).every(key=>DEFAULT_FACES_FILTERS[key]===selectionDraft.faces_filters[key])?'Standard':'Angepasst')
+  };
+  for(const summary of selectionForm.querySelectorAll('[data-selection-summary]')){
+   const text=summaries[summary.dataset.selectionSummary];
+   if(summary.textContent!==text)summary.textContent=text;
+  }
+ }
+ function editSelection(){history.replaceState(null,'','#selection');show();}
+ $('mai-user-edit-selection').onclick=()=>{if(root.closest('.mai-shell').dataset.embedded==='true')editSelection();else location.hash='selection';};
+ $('mai-user-selection-discard').onclick=()=>{if(!selectionBusy){loadSelection();render();}};
+ selectionForm.addEventListener('invalid',event=>{
+  if(view!=='selection')editSelection();
+  const section=event.target.closest('details');if(section)section.open=true;
+ },true);
+ function updateSelection({target}){
+  if(!selectionDraft||selectionBusy||!target.name)return;
+  selectionError='';
+  if(target.name==='timezone')checkTimeZone();
+  if(target.name.startsWith('faces_')){
+   // An empty or invalid number is an edit too. Let the browser validate it
+   // before submitting, without clamping the draft or losing it on polling.
+   const key=target.name.slice(6),value=target.valueAsNumber;
+   selectionDraft.faces_filters[key]=Number.isFinite(value)?(key==='min_face_area'?Number((value/100).toPrecision(14)):value):null;
+  }else selectionDraft[target.name]=target.type==='checkbox'?target.checked:target.value;
+  render();
+ }
+ selectionForm.addEventListener('input',updateSelection);
+ selectionForm.addEventListener('change',updateSelection);
+ selectionForm.onsubmit=async event=>{
+  event.preventDefault();
+  if(selectionBusy||!selectionDirty()||selectionConflicts().length||!selectionForm.reportValidity())return;
+  selectionBusy=true;selectionError='';render();
+  try{
+   config=await api('config',{config:selectionDraft});
+   loadSelection();path='';render();
+   clearTimeout(noticeTimer);saveStatus.textContent=tr('Gespeichert');
+   noticeTimer=setTimeout(()=>saveStatus.textContent='',4000);
+   if(view==='library')await loadFiles(false);
+   await refresh(true);
+  }catch(e){selectionError=e.message||tr('Nicht gespeichert · erneut versuchen');}
+  finally{selectionBusy=false;render();}
+ };
  window.addEventListener('beforeunload',event=>{if(selectionDirty()){event.preventDefault();event.returnValue='';}});
  async function pickFolder(next){const request=++pickerGeneration;pickerPath=next;$('mai-user-picker-use').disabled=true;$('mai-user-picker-message').textContent=tr('Ordner werden geladen …');$('mai-user-picker-folders').replaceChildren();try{const data=await api('folders?'+new URLSearchParams({path:next}));if(request!==pickerGeneration||!$('mai-user-folder-picker').open)return;pickerPath=data.path;const crumbs=$('mai-user-picker-breadcrumbs');crumbs.replaceChildren();const home=node('button',tr('Alle meine Dateien'));home.type='button';home.onclick=()=>pickFolder('/');crumbs.append(home);if(pickerPath!=='/'){const parent=node('button',tr('Übergeordneter Ordner'));parent.type='button';parent.onclick=()=>pickFolder(pickerPath.substring(0,pickerPath.lastIndexOf('/'))||'/');crumbs.append(parent,node('span',pickerPath));}for(const child of data.folders){const button=node('button',child.name);button.type='button';button.onclick=()=>pickFolder(child.path);$('mai-user-picker-folders').append(button);}$('mai-user-picker-message').textContent=data.folders.length?'':tr('Keine weiteren Unterordner.');$('mai-user-picker-use').disabled=false;}catch(e){if(request===pickerGeneration)$('mai-user-picker-message').textContent=e.message;}}
- root.querySelectorAll('[data-pick-folder]').forEach(button=>button.onclick=()=>{pickerKind=button.dataset.pickFolder;$('mai-user-folder-title').textContent=tr(pickerKind==='folders'?'Ordner auswählen':'Ordner ausschließen');$('mai-user-folder-picker').showModal();pickFolder('/');$('mai-user-picker-cancel').focus();});
- $('mai-user-picker-use').onclick=()=>{if(!selectionDraft[pickerKind].includes(pickerPath)){selectionDraft[pickerKind].push(pickerPath);if(pickerKind==='folders'){const parent=parentFolder(selectionDraft,pickerPath),stages=STAGES.filter(kind=>laneBusy(kind)?parent!==null&&hasStage(selectionDraft,parent,kind):DEFAULT_STAGES.includes(kind));selectionDraft.folder_stages[pickerPath]=stages.length?stages:[...DEFAULT_STAGES];}renderFolderSelection();render();}$('mai-user-folder-picker').close();};
+ // Open long dialogs on the title and instructions, even after scrolling to
+ // the bottom last time. Confirmation dialogs still focus the safe action.
+ function openInfoDialog(dialog){
+  const heading=dialog.querySelector('h3');
+  heading.tabIndex=-1;
+  dialog.showModal();
+  heading.focus({preventScroll:true});
+  dialog.scrollTop=0;
+ }
+ root.querySelectorAll('[data-pick-folder]').forEach(button=>button.onclick=()=>{
+  pickerKind=button.dataset.pickFolder;
+  $('mai-user-folder-title').textContent=tr(pickerKind==='folders'?'Ordner auswählen':'Ordner ausschließen');
+  openInfoDialog($('mai-user-folder-picker'));pickFolder('/');
+ });
+ $('mai-user-picker-use').onclick=()=>{if(!selectionDraft[pickerKind].includes(pickerPath)){selectionError='';selectionDraft[pickerKind].push(pickerPath);if(pickerKind==='folders'){const parent=parentFolder(selectionDraft,pickerPath),stages=STAGES.filter(kind=>laneBusy(kind)?parent!==null&&hasStage(selectionDraft,parent,kind):DEFAULT_STAGES.includes(kind));selectionDraft.folder_stages[pickerPath]=stages.length?stages:[...DEFAULT_STAGES];}renderFolderSelection();render();}$('mai-user-folder-picker').close();};
  $('mai-user-picker-cancel').onclick=()=>$('mai-user-folder-picker').close();$('mai-user-folder-picker').onclose=()=>pickerGeneration++;
  async function control(action,kind='both'){
   const kinds=controlKinds(kind);
@@ -223,9 +356,9 @@ async function init(){
    box.append(btn);
   }
   $('mai-user-scope-delete-cancel').onclick=()=>dialog.close();
-  dialog.showModal();$('mai-user-scope-delete-cancel').focus();
+  openInfoDialog(dialog);
  }
- function show(){root.scrollTop=0;const hash=location.hash.slice(1).split('?')[0];view=['selection','mai-pipeline-settings'].includes(hash)?'selection':['library','mai-library'].includes(hash)?'library':['activity','mai-pipeline-logs'].includes(hash)?'activity':'overview';root.querySelectorAll('[data-user-view]').forEach(section=>section.hidden=section.dataset.userView!==view);const ids={selection:'mai-pipeline-settings',overview:'mai-pipeline-status',library:'mai-library',activity:'mai-pipeline-logs'};$('app-navigation').querySelectorAll('[data-nav-target]').forEach(link=>{link.classList.toggle('is-active',link.dataset.navTarget===ids[view]);if(link.dataset.navTarget===ids[view])link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');});$('mai-page-title').textContent=tr({selection:'Ordner und Zeitplan',overview:'Meine Verarbeitung',library:'Meine Dateien',activity:'Meine Läufe'}[view]);if($('mai-page-subtitle'))$('mai-page-subtitle').textContent=tr({overview:'Beschreibungen, Texterkennung, Bildsuche, Personen und Videoton für deine Dateien.',library:'Durchsuche deine ausgewählten Ordner, filtere nach Status und prüfe gespeicherte KI-Daten je Datei.',selection:'Lege fest, welche Ordner verarbeitet werden und wann automatische Läufe starten.',activity:'Protokoll deiner abgeschlossenen Läufe, verarbeiteten Dateien und Fehlermeldungen.'}[view]);$('app-navigation').dataset.collapsed='true';$('mai-nav-toggle').setAttribute('aria-expanded','false');if(view==='library')loadFiles(false);if(view==='activity')loadLogs(false);if(view==='overview')loadInventory(true);}
+ function show(){scrollPane.scrollTop=0;const hash=location.hash.slice(1).split('?')[0];view=['selection','mai-pipeline-settings'].includes(hash)?'selection':['library','mai-library'].includes(hash)?'library':['activity','mai-pipeline-logs'].includes(hash)?'activity':'overview';root.querySelectorAll('[data-user-view]').forEach(section=>section.hidden=section.dataset.userView!==view);const ids={selection:'mai-pipeline-settings',overview:'mai-pipeline-status',library:'mai-library',activity:'mai-pipeline-logs'};$('app-navigation').querySelectorAll('[data-nav-target]').forEach(link=>{link.classList.toggle('is-active',link.dataset.navTarget===ids[view]);if(link.dataset.navTarget===ids[view])link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');});$('mai-page-title').textContent=tr({selection:'Ordner und Zeitplan',overview:'Meine Verarbeitung',library:'Meine Dateien',activity:'Meine Läufe'}[view]);if($('mai-page-subtitle'))$('mai-page-subtitle').textContent=tr({overview:'Beschreibungen, Texterkennung, Bildsuche, Personen und Videoton für deine Dateien.',library:'Durchsuche deine ausgewählten Ordner, filtere nach Status und prüfe gespeicherte KI-Daten je Datei.',selection:'Lege fest, welche Ordner verarbeitet werden und wann automatische Läufe starten.',activity:'Protokoll deiner abgeschlossenen Läufe, verarbeiteten Dateien und Fehlermeldungen.'}[view]);$('app-navigation').dataset.collapsed='true';$('mai-nav-toggle').setAttribute('aria-expanded','false');if(view==='library')loadFiles(false);if(view==='activity')loadLogs(false);if(view==='overview')loadInventory(true);}
  $('mai-nav-toggle').onclick=()=>{const open=$('app-navigation').dataset.collapsed==='true';$('app-navigation').dataset.collapsed=String(!open);$('mai-nav-toggle').setAttribute('aria-expanded',String(open));};window.addEventListener('hashchange',show);
  function folder(next){path=next;offset=0;loadFiles(false);}
  function appendProcessingError(row,stage,error){
@@ -257,7 +390,7 @@ async function init(){
   if(actions.childElementCount)head.append(actions);
   box.append(head);}
  let resultGeneration=0;$('mai-user-result').addEventListener('close',()=>resultGeneration++);
- async function showResult(file){const request=++resultGeneration;$('mai-user-result-title').textContent=file.name;$('mai-user-result-content').textContent=tr('KI-Daten werden geladen …');$('mai-user-result').showModal();try{const data=file.has_metadata||file.has_audio||file.audio_status==='done'?await api('result?'+new URLSearchParams({file_id:file.file_id})):{available:false};if(request!==resultGeneration||!$('mai-user-result').open)return;const target=$('mai-user-result-content');target.replaceChildren();$('mai-user-result-title').textContent=file.name;
+ async function showResult(file){const request=++resultGeneration;$('mai-user-result-title').textContent=file.name;$('mai-user-result-content').textContent=tr('KI-Daten werden geladen …');openInfoDialog($('mai-user-result'));try{const data=file.has_metadata||file.has_audio||file.audio_status==='done'?await api('result?'+new URLSearchParams({file_id:file.file_id})):{available:false};if(request!==resultGeneration||!$('mai-user-result').open)return;const target=$('mai-user-result-content');target.replaceChildren();$('mai-user-result-title').textContent=file.name;
   const formatTime=sec=>{const s=Math.max(0,Math.floor(Number(sec)||0)),m=Math.floor(s/60);return String(m).padStart(2,'0')+':'+String(s%60).padStart(2,'0');};
   if(data.available){if(data.stale)target.append(node('p',tr('Die Datei wurde seit der Beschreibung geändert.')));const analysis=data.metadata.analysis||data.metadata,vision=analysis.vision||{};for(const [label,text] of [['Beschreibung',vision.description],['Tags',(vision.tags||[]).join(', ')],['Objekte',(vision.objects||[]).join(', ')],['Erkannter Text',analysis.ocr?.text]]){if(!text)continue;target.append(node('h4',tr(label)),node('p',text));}
    if(analysis.audio){

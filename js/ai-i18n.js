@@ -213,6 +213,25 @@ Object.assign(english,{
  "← Galerie":"← Gallery",
  "Gespeicherten Embedding-API-Key entfernen":"Remove saved embedding API key"
 });
+Object.assign(english,{
+ "Bildgröße":"Image size",
+ "Antwort und Korrekturen":"Responses and retries",
+ "Läufe anzeigen":"View runs",
+ "OCR-Ausschnitte":"OCR tiles",
+ "Bildanalyse und OCR prüfen":"Check image analysis and OCR",
+ "Modellverbindungen":"Model connections",
+ "Prüfe Bildanalyse und Texterkennung, um verfügbare Modell-IDs auszuwählen.":"Check image analysis and OCR to see available model IDs.",
+ "Bildanalyse und OCR":"Image analysis and OCR",
+ "Modell geladen":"Model loaded",
+ "Modell nicht geladen":"Model not loaded",
+ "Prüfung fehlgeschlagen":"Check failed",
+ "Modelle und Dienste":"Models and services",
+ "Betrieb und Grenzen":"Processing and limits",
+ "Verwerfen":"Discard",
+ "Änderungen verworfen":"Changes discarded",
+ "Standard":"Default",
+ "Angepasst":"Custom"
+});
 const initialLanguage=window.MediaAIi18n?.language;
 window.MediaAIi18n={
  keywords,

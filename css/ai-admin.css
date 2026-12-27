@@ -1,4 +1,4 @@
-@import url('app-theme.css?v=0.4.52');
+@import url('app-theme.css?v=0.4.53');
 /* Workspace layout; app-theme.css supplies the shared native palette. */
 .mai-shell{display:flex;width:100%;height:100%;min-height:0;overflow:hidden;background:var(--color-main-background)}
 #app-navigation.mai-navigation{display:block;position:relative;inset:auto;float:none;flex:0 0 224px;width:224px;min-width:224px;max-width:224px;height:100%;margin:0;padding:26px 14px;box-sizing:border-box;border-right:1px solid var(--color-border);background:var(--color-main-background);overflow-y:auto;transform:none;visibility:visible;z-index:auto}
@@ -72,8 +72,6 @@
 .mai [data-save-status]{font-size:12px;color:var(--color-text-maxcontrast)}
 .mai [data-save-status][data-state=dirty]{color:var(--color-main-text);font-weight:600}
 .mai [data-save-status][data-state=error]{color:var(--color-error-text,var(--color-main-text));font-weight:600}
-.mai-savebar{position:relative;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;margin:18px 0;border:1px solid var(--color-primary-element);border-radius:9px;background:var(--color-main-background);box-shadow:0 3px 12px #00000010}
-.mai-savebar[hidden]{display:none}.mai-savebar button{margin:0;flex-shrink:0}
 #mai-message{margin:12px 0;padding:10px 12px;background:var(--mai-soft);border-radius:8px;font-size:13px}
 #mai-message:empty{display:none}.mai-error{color:var(--color-error-text,var(--color-main-text))}
 
@@ -112,14 +110,6 @@
 .mai-disclosure>.mai-model-probe,.mai-disclosure>#mai-advanced-settings{padding:20px 22px}
 .mai-model-probe .mai-title>h3{font-size:14px}.mai-model-probe .mai-muted{margin:12px 0 0}
 .mai-subsection{border-top:1px solid var(--mai-border);padding-top:16px}.mai-subsection>summary{font-size:13px}
-.mai-model{margin-top:16px;border:1px solid var(--mai-border);border-radius:9px}
-.mai-model>summary{padding:14px 16px;font-size:13px;margin:0!important}
-.mai-model[open]>summary{border-bottom:1px solid var(--mai-border)}
-.mai-model>*:not(summary){margin:16px}.mai-model>p{color:var(--color-text-maxcontrast);font-size:12px;line-height:1.65}
-.mai-model textarea{min-height:120px;font-size:12px;line-height:1.65}
-.mai-model .mai-muted{margin:4px 0 0;font-size:11px}.mai-model .mai-prompt-actions button{font-size:11px;min-height:30px;padding:3px 10px}
-.mai-model-checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:18px}
-.mai-model-check{border:1px solid var(--mai-border);border-radius:8px;padding:16px;overflow-wrap:anywhere}
 .mai-model-check dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:12px 0;font-size:12px}
 .mai-model-check dt,.mai-model-check dd{width:auto;min-width:0;padding:0;box-sizing:border-box}.mai-model-check dt{color:var(--color-text-maxcontrast)}.mai-model-check dd{margin:0}.mai-model-check ul{padding-inline-start:20px;font-size:12px}
 .mai-disclosure>p,.mai-disclosure>.mai-maintenance-actions{margin:18px 22px}.mai-disclosure>.mai-maintenance-actions{margin-bottom:22px}
@@ -157,8 +147,8 @@
  .mai-status-hint{font-size:11px}.mai-log-toolbar{gap:8px}.mai-log-toolbar input[type=date]{max-width:140px}.mai-log-toolbar select{max-width:calc(100% - 148px)}.mai-log-toolbar button{margin:0}.mai-log-toolbar .mai-check{font-size:12px}
  .mai-table{max-height:400px}.mai table th,.mai table td{padding:10px 4px;font-size:11px}.mai table th:first-child,.mai table td:first-child{width:54px}.mai table th:nth-child(2),.mai table td:nth-child(2){display:none}.mai-log-mobile-event{display:block;margin-bottom:3px;font-size:10px;color:var(--color-text-maxcontrast)}.mai table th:last-child,.mai table td:last-child{width:60px}.mai-log-event{font-size:10px}.mai-log-file{font-size:11px}.mai-log-path{font-size:10px}.mai td details summary{font-size:10px}
  .mai-summary-note{display:none}.mai-disclosure{padding:0}.mai-disclosure>summary{padding:16px}.mai-disclosure>.mai-model-probe,.mai-disclosure>#mai-advanced-settings{padding:16px}.mai-disclosure>p,.mai-disclosure>.mai-maintenance-actions{margin-inline:16px}
- .mai-model>.mai-grid{gap:12px}.mai-model-check dl{grid-template-columns:1fr;gap:2px}.mai-model-check dd{margin-bottom:8px}
- .mai-savebar{margin:14px 0}.mai dialog>.mai-actions{flex-wrap:wrap}
+ .mai-model-check dl{grid-template-columns:1fr;gap:2px}.mai-model-check dd{margin-bottom:8px}
+ .mai dialog>.mai-actions{flex-wrap:wrap}
 }
 
 /* Workspace views: generous hierarchy, purpose-built surfaces and bounded lists. */
@@ -198,7 +188,7 @@
 #mai-folder-heading{margin-bottom:20px}#mai-folder-heading h3{font-size:20px;margin-bottom:6px;overflow-wrap:anywhere}#mai-folder-heading p{font-size:12px;color:var(--color-text-maxcontrast)}
 .mai-file-row{display:grid;grid-template-columns:24px minmax(0,1fr) auto 56px;gap:14px;align-items:center;width:100%;padding:13px 0;box-sizing:border-box;border-bottom:1px solid var(--mai-border);text-align:left}.mai button.mai-file-row{border:0;border-bottom:1px solid var(--mai-border);border-radius:0;font-weight:400;padding:13px 0;background:none}.mai-file-info{min-width:0}.mai-file-info a,.mai-file-info strong{font-size:13px;font-weight:500;color:var(--color-main-text);display:block;overflow-wrap:anywhere}.mai-file-info small{font-size:11px;display:block;color:var(--color-text-maxcontrast);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:3px}.mai-file-info .mai-error{white-space:normal;color:var(--color-error-text)}.mai-folder-row>span:last-child{text-align:right;color:var(--color-text-maxcontrast)}.mai-file-row:hover{background:var(--mai-soft)}
 .mai-library-pagination{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:16px}.mai-library-pagination .mai-muted{margin:0}
-.mai-settings-view{max-width:920px;margin-inline:auto}.mai-settings-view>.mai-section-header{display:none}.mai-settings-view .mai-folder-grid{padding-bottom:26px}.mai-settings-view .mai-options-grid{margin-top:0}.mai-settings-view .mai-schedule{margin-top:28px;padding-top:22px}.mai-settings-view #mai-model-settings{margin-top:24px}.mai-settings-view .mai-model-probe{padding-bottom:20px;border-bottom:1px solid var(--mai-border)}.mai-settings-view #mai-advanced-settings{padding-top:24px}.mai-settings-view .mai-model-probe .mai-muted{font-size:12px}.mai-model{margin-top:14px}.mai-model>summary{padding:18px 20px}.mai-model>p{margin:16px 20px}.mai-model>.mai-grid{margin:20px}.mai-model>label{margin:20px}
+.mai-settings-view{max-width:920px;margin-inline:auto}
 #mai-pipeline-logs>.mai-section-header{display:none}.mai-log-toolbar{margin-bottom:22px}.mai-table{max-height:calc(100vh - 260px);min-height:240px}.mai table th{padding-top:10px;padding-bottom:10px}.mai table td{padding-top:16px;padding-bottom:16px}.mai-log-file{font-size:13px}.mai-log-path{margin-top:4px}.mai-log-event[data-event=file_finished]{color:var(--color-success-text,var(--color-success))}
 #mai-file-detail{position:fixed;inset:0;margin:auto;width:min(720px,92vw);max-height:85vh;padding:28px;border:1px solid var(--mai-border);border-radius:14px;background:var(--color-main-background);color:var(--color-main-text);box-sizing:border-box;overflow:auto}#mai-file-detail:not([open]){display:none}#mai-file-detail::backdrop{background:#0007}#mai-file-detail .mai-title{margin-bottom:26px}#mai-file-detail h3{margin:0;overflow-wrap:anywhere;font-size:16px}#mai-file-detail h4{margin-top:22px}#mai-file-detail p,#mai-file-detail pre{white-space:pre-wrap;font-family:inherit;font-size:13px;line-height:1.7}
 @media(max-width:1100px){.mai{padding:28px}.mai-overview-grid{grid-template-columns:minmax(0,1fr);gap:20px}.mai-schedule-surface{padding:20px 0;border-left:0;border-top:1px solid var(--mai-border)}.mai-overview-bottom{gap:24px}.mai-library-layout{grid-template-columns:190px minmax(0,1fr);gap:20px}}
@@ -242,7 +232,7 @@
 #mai-user-breadcrumbs{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:20px 0}
 #mai-user-breadcrumbs>span{font-size:12px;overflow-wrap:anywhere}
 .mai-user .mai-library-toolbar{align-items:end}.mai-user [data-user-view][hidden]{display:none!important}
-.mai-model>summary{font-size:15px}.mai-model .mai-options-grid{margin:18px 0}.mai-model .mai-disclosure{margin-top:18px}
+
 #mai-embedding-settings [data-embedding-requirements]{margin:16px 0;font-size:12px}
 #mai-embedding-settings [data-embedding-requirements] p{margin:6px 0}
 #mai-account-form{display:block}.mai-subsection>summary{padding:18px 0;cursor:pointer}.mai-subsection[open]>summary{margin-bottom:18px}
@@ -262,14 +252,6 @@
 .mai input[type=checkbox]{min-height:0;border-radius:4px}
 .mai .mai-header{margin-bottom:28px}.mai .mai-header h2{font-size:28px;letter-spacing:-.6px}
 .mai :is(.mai-settings-view,#mai-pipeline-settings){max-width:920px;margin-inline:auto}
-.mai .mai-model{border:1px solid var(--ng-line);border-radius:16px;overflow:clip;background:var(--ng-surface)}
-.mai .mai-model>summary{min-height:64px;padding:20px;font-size:15px;line-height:24px;cursor:pointer;list-style:none;display:flex;align-items:center;gap:12px;position:relative}
-.mai .mai-model>summary::-webkit-details-marker{display:none}
-.mai .mai-model>summary::after{content:'';margin-left:auto;width:8px;height:8px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);transition:transform .15s;flex:none}
-.mai .mai-model[open]>summary::after{transform:rotate(225deg)}
-.mai .mai-model[open]>summary{border-bottom:1px solid var(--ng-line)}
-.mai .mai-model :is(details:not(.mai-model)>summary,.mai-help>summary){font-size:13px;cursor:pointer;line-height:1.5;padding:10px 0}
-.mai .mai-model :is(details p,.mai-muted){font-size:13px;line-height:1.65}
 .mai :is(.mai-external-install,.mai-model-requirements){border:1px solid var(--ng-line);border-radius:12px;padding:16px;background:var(--ng-low)}
 .mai .mai-external-install a{min-height:40px;display:inline-flex;align-items:center;padding:8px 12px;box-sizing:border-box;text-decoration:none;font-size:13px;line-height:20px}
 .mai .mai-user-file{gap:12px 16px;min-width:0}.mai .mai-user-file :is(strong,span){overflow-wrap:anywhere}
@@ -286,23 +268,21 @@
 .mai #mai-account-select{margin:8px 0 20px;width:100%;max-width:100%}
 .mai #mai-account-form>.mai-grid{margin-bottom:20px}
 .mai #mai-account-search{width:min(100%,380px)}
-.mai .mai-form-footer{justify-content:space-between}.mai .mai-savebar{max-width:920px;margin:0 auto 20px;box-shadow:none;padding:12px 16px;border-radius:12px;background:var(--ng-surface)}
+.mai .mai-form-footer{justify-content:space-between}
 .mai #mai-message:empty{display:none}.mai #mai-message:not(:empty){padding:12px 16px;margin-bottom:20px;background:var(--ng-surface);border:1px solid var(--ng-line);border-radius:12px}
 @media(max-width:850px){.mai-shell #app-navigation.mai-navigation :is(.mai-gallery-link){display:inline-flex;margin:12px 8px 0 0;min-height:40px}.mai{padding:24px}.mai-shell #app-content.mai-app-content{min-height:0}}
-@media(max-width:640px){.mai{padding:24px 16px 36px}.mai .mai-header h2{font-size:24px}.mai-user .mai-run-surface{padding:20px}.mai .mai-actions>button{white-space:normal;height:auto}.mai .mai-model-dialog .mai-actions{display:grid;grid-template-columns:1fr}.mai .mai-model-dialog .mai-actions>button{width:100%}.mai .mai-model-dialog .mai-actions>button:last-child{grid-row:1}.mai dialog[open]{padding:20px}.mai .mai-savebar{flex-wrap:wrap}.mai .mai-model>summary{padding:18px}}
+@media(max-width:640px){.mai{padding:24px 16px 36px}.mai .mai-header h2{font-size:24px}.mai-user .mai-run-surface{padding:20px}.mai .mai-actions>button{white-space:normal;height:auto}.mai .mai-model-dialog .mai-actions{display:grid;grid-template-columns:1fr}.mai .mai-model-dialog .mai-actions>button{width:100%}.mai .mai-model-dialog .mai-actions>button:last-child{grid-row:1}.mai dialog[open]{padding:20px}}
 @media(prefers-reduced-motion:reduce){.mai *{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 
 :is(#media-ai-admin,#media-ai-user) :is(button,input:not([type=checkbox]),select){min-height:44px;border-radius:12px;font-weight:500}
-:is(#media-ai-admin,#media-ai-user) .mai-model>:not(summary){margin:20px!important}
-:is(#media-ai-admin,#media-ai-user) .mai-model>summary{padding:20px;font-size:15px}
-:is(#media-ai-admin,#media-ai-user) .mai-savebar{position:relative;inset:auto;box-shadow:none;background:var(--ng-surface);border-radius:12px}
+
+
 :is(#media-ai-admin,#media-ai-user) .mai-processing-card{background:var(--ng-surface);border:1px solid var(--ng-line);border-radius:16px}
 :is(#media-ai-admin,#media-ai-user) .mai-run-surface{background:var(--ng-surface);border:1px solid var(--ng-line);border-radius:16px;padding:24px}
 :is(#media-ai-admin,#media-ai-user) .mai-model-dialog{background:var(--ng-surface);border-radius:20px;padding:24px}
 :is(#media-ai-admin,#media-ai-user) .mai-data-section>summary{font-size:14px;font-weight:500;padding:8px 0}
-@media(max-width:640px){:is(#media-ai-admin,#media-ai-user) .mai-model>:not(summary){margin:16px!important}:is(#media-ai-admin,#media-ai-user) .mai-model-dialog{padding:20px}}
+@media(max-width:640px){:is(#media-ai-admin,#media-ai-user) .mai-model-dialog{padding:20px}}
 
-.mai #mai-form>.mai-form-footer{max-width:920px;margin-inline:auto}
 
 /* Personal scope and separate inventory coverage. */
 .mai-selection-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:20px 0}.mai-selection-bar p{margin:0;min-width:0;overflow-wrap:anywhere}
@@ -360,7 +340,7 @@
 @media(max-width:1050px){#media-ai-user .mai-processing-options{grid-template-columns:1fr;gap:16px}#media-ai-user .mai-processing-card,#media-ai-user .mai-processing-card:nth-child(-n+2){display:flex;grid-row:auto;margin-bottom:0}#media-ai-user .mai-summary-stages{grid-template-columns:1fr}}
 
 /* Explain quiescence requirements beside each save action and bound account lists. */
-.mai .mai-savebar,.mai .mai-form-footer{flex-wrap:wrap}
+.mai .mai-form-footer{flex-wrap:wrap}
 .mai .mai-save-blocked{flex-basis:100%;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-top:8px;font-size:13px;line-height:1.6}
 .mai .mai-save-blocked>span{flex:1;min-width:200px;overflow-wrap:anywhere}
 .mai .mai-processing-accounts{margin-top:16px}
@@ -478,14 +458,658 @@
  #media-ai-admin .mai-grid label{min-width:0}
 }
 
-#media-ai-admin .mai-model:has(.mai-stage-status)>summary{display:grid;grid-template-columns:1fr auto auto}
 #media-ai-admin .mai-stage-status{font-size:12px;line-height:1.5;font-weight:600;background:var(--ng-soft);color:var(--ng-muted);border-radius:16px;padding:4px 10px;width:fit-content}
 #media-ai-admin .mai-stage-status:is([data-state=enabled],[data-state=running]){background:var(--ng-selected);color:var(--ng-on-selected)}
 #media-ai-admin .mai-stage-status[data-state=offline]{color:var(--ng-danger)}
 #media-ai-user #mai-pipeline-settings>.mai-help{margin:0 0 16px}
 #media-ai-user #mai-pipeline-settings>.mai-help>summary{cursor:pointer;line-height:1.5;padding-block:12px;color:var(--ng-accent);font-size:14px}
-@media(max-width:580px){
- #media-ai-admin .mai-model:has(.mai-stage-status)>summary{grid-template-columns:1fr auto;row-gap:6px;padding:14px 16px}
- #media-ai-admin .mai-model>summary .mai-stage-status{grid-column:1}
- #media-ai-admin .mai-model:has(.mai-stage-status)>summary::after{grid-column:2;grid-row:1/3}
+
+/* Workspace navigation. The embedded panel shares its parent's navigation. */
+.mai-shell :is(.mai-navigation,.mai-app-content) *{box-sizing:border-box}
+.mai-shell #app-navigation.mai-navigation .mai-gallery-link svg,
+#media-ai-admin :is(.mai-setting-icon,#mai-test) svg{
+ width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round
+}
+.mai-shell #app-navigation.mai-navigation .mai-nav-footer{color:var(--ng-muted);font-size:13px;font-weight:500}
+.mai-shell .mai-status-dot::before{width:7px;height:7px;box-shadow:0 0 0 4px var(--ng-soft);margin-inline:4px 10px}
+@media(min-width:851px){
+ .mai-shell[data-embedded=false] #app-navigation.mai-navigation .mai-gallery-link{padding:10px 16px;min-height:48px;margin:0 0 4px;background:none;color:var(--ng-muted);font-size:14px;font-weight:500;gap:12px}
+ .mai-shell[data-embedded=false] #app-navigation.mai-navigation .mai-gallery-link:hover{background:var(--ng-soft);color:var(--ng-text)}
+ .mai-shell[data-embedded=false] #app-navigation.mai-navigation .mai-nav-links{margin-top:12px}
+}
+@media(max-width:850px){
+ .mai-shell[data-area=admin] #app-navigation.mai-navigation :is(#mai-nav-toggle,.mai-nav-links){display:none}
+ .mai-shell[data-area=admin][data-embedded=false] #app-navigation.mai-navigation{display:flex;flex-direction:row;align-items:center;flex-wrap:wrap;gap:6px;padding:8px 12px}
+ .mai-shell[data-area=admin] #app-navigation.mai-navigation .mai-nav-header{margin-inline-end:auto}
+ .mai-shell[data-area=admin] #app-navigation.mai-navigation .mai-gallery-link{margin:0;min-height:44px;padding:8px 12px;gap:6px}
+}
+@media(max-width:560px){
+ .mai-shell[data-area=admin] #app-navigation.mai-navigation .mai-nav-header{display:none}
+ .mai-shell[data-area=admin] #app-navigation.mai-navigation .mai-gallery-link{padding-inline:10px;justify-content:center;white-space:normal;font-size:12.5px}
+}
+
+/* Native Settings scrolls in the host. A workspace scrolls in its content pane. */
+#media-ai-admin{
+ --mai-bottom:calc(8px + env(safe-area-inset-bottom,0px) + var(--mai-keyboard,0px));
+ --mai-elevation:0 1px 3px #112c2906,0 4px 18px #112c2904;
+ --mai-gutter:22px;
+ min-width:0;max-width:992px;padding:30px 36px var(--mai-bottom);margin-inline:auto;
+ scroll-padding-block:20px calc(var(--mai-save-height,0px) + var(--mai-bottom) + 16px);
+}
+#media-ai-admin:not(.mai-shell *){height:auto;overflow:visible}
+#media-ai-admin *{box-sizing:border-box;min-width:0}
+#media-ai-admin :is(button,input,select,textarea){font-family:inherit}
+#media-ai-admin :is(button,summary,select){cursor:pointer;touch-action:manipulation}
+#media-ai-admin :is(button,select):disabled{cursor:default}
+#media-ai-admin .mai-header{margin-bottom:22px}
+#media-ai-admin #mai-page-title{font-size:clamp(25px,2.4vw,32px);line-height:1.2;font-weight:690;letter-spacing:-.035em;color:var(--ng-text)}
+#media-ai-admin #mai-page-description{font-size:14px;line-height:1.5;margin:6px 0 0;color:var(--ng-muted)}
+#media-ai-admin #mai-form{display:block;margin:0;padding:0;container-type:inline-size}
+#media-ai-admin #mai-settings{padding:0;margin-block:0}
+#media-ai-admin .mai-model>summary{margin:0}
+#media-ai-admin .mai-section-body{margin:0}
+#media-ai-admin .mai-group-heading{margin:26px 4px 10px;font-size:16px;letter-spacing:-.02em;color:var(--ng-text);font-weight:650}
+#media-ai-admin :is(.mai-connections,.mai-settings-group){
+ border:1px solid color-mix(in srgb,var(--ng-line) 82%,transparent);
+ border-radius:22px;background:var(--ng-surface);overflow:clip;box-shadow:var(--mai-elevation)
+}
+#media-ai-admin .mai-connection-heading{display:flex;align-items:center;gap:16px;padding:18px var(--mai-gutter);justify-content:space-between}
+#media-ai-admin .mai-connection-heading h3{margin:0;font-size:17px;font-weight:650;color:var(--ng-text);letter-spacing:-.025em}
+#media-ai-admin #mai-connection-hint{margin:4px 0 0;font-size:13px;color:var(--ng-muted);line-height:1.45}
+#media-ai-admin #mai-test{
+ display:inline-flex;align-items:center;justify-content:center;gap:9px;flex:none;
+ background:var(--ng-selected);color:var(--ng-on-selected);border:none;border-radius:24px;
+ margin:0;padding:10px 18px;font-size:14px;line-height:20px;font-weight:600
+}
+#media-ai-admin #mai-test:hover:enabled{background:color-mix(in srgb,var(--ng-selected),var(--ng-accent) 12%)}
+#media-ai-admin #mai-test[aria-busy=true] svg{animation:mai-pulse 1s ease-in-out infinite alternate}
+@keyframes mai-pulse{to{opacity:.35}}
+#media-ai-admin #mai-model-result:empty{display:none}
+#media-ai-admin #mai-model-result:not(:has(.mai-model-checks)){padding:0 var(--mai-gutter) 18px;font-size:13px;overflow-wrap:anywhere}
+#media-ai-admin .mai-model-checks{display:grid;grid-template-columns:1fr;margin:0 var(--mai-gutter);gap:0}
+#media-ai-admin .mai-model-check{margin:0;padding:0;border:0;border-top:1px solid var(--ng-line);border-radius:0}
+#media-ai-admin .mai-model-check>summary{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) auto auto;gap:14px;list-style:none;padding:14px 0}
+#media-ai-admin :is(.mai-model-check,.mai-model)>summary::-webkit-details-marker{display:none}
+#media-ai-admin :is(.mai-model-check,.mai-model)>summary::after{
+ content:'';width:8px;height:8px;display:block;margin:0 4px 0 2px;color:var(--ng-muted);
+ border:solid currentColor;border-width:0 1.7px 1.7px 0;transform:rotate(-45deg);transition:transform .17s ease
+}
+#media-ai-admin :is(.mai-model,.mai-model-check)[open]>summary::after{transform:rotate(45deg)}
+#media-ai-admin .mai-model-facts{padding:14px 16px;margin:0 0 16px;background:var(--ng-low);border-radius:15px;line-height:1.5;font-size:13px}
+#media-ai-admin .mai-model-facts dl{margin:0 0 12px;grid-template-columns:minmax(100px,32%) 1fr;gap:7px 10px;font-size:13px}
+#media-ai-admin .mai-model-facts :is(dd,dt){text-align:start;margin:0;float:none;white-space:normal;overflow-wrap:anywhere}
+#media-ai-admin .mai-model-facts :is(p,ul){margin:6px 0 10px;padding:0}
+#media-ai-admin .mai-model-facts .mai-error{margin-top:0;font-weight:600}
+#media-ai-admin .mai-model-facts :last-child{margin-bottom:0}
+#media-ai-admin .mai-model-facts ul{list-style:none}
+#media-ai-admin .mai-model-facts dd{font-weight:550;font-variant-numeric:tabular-nums}
+#media-ai-admin :is(#mai-model-settings,#mai-advanced-settings){display:contents}
+#media-ai-admin .mai-model{
+ border:0;border-bottom:1px solid color-mix(in srgb,var(--ng-line) 74%,transparent);border-radius:0;overflow:clip;
+ margin:0;padding:0;background:transparent
+}
+#media-ai-admin .mai-settings-group>.mai-model:last-child{border-bottom:0}
+#media-ai-admin .mai-model>summary{
+ display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:15px;align-items:center;
+ padding:14px var(--mai-gutter);min-height:70px;list-style:none;line-height:1.4;font-weight:600;
+ color:var(--ng-text);letter-spacing:normal;transition:background-color .15s ease;
+}
+#media-ai-admin .mai-model:has(.mai-stage-status)>summary{grid-template-columns:auto minmax(0,1fr) auto auto}
+#media-ai-admin .mai-model[open]>summary{background:var(--ng-low);border-bottom:1px solid var(--ng-line)}
+#media-ai-admin :is(.mai-model,.mai-model-check)>summary:focus-visible{outline-offset:-3px}
+#media-ai-admin .mai-setting-icon{
+ display:grid;place-items:center;width:39px;height:39px;border-radius:13px;
+ background:color-mix(in srgb,var(--ink,var(--ng-muted)) 12%,var(--ng-surface));color:var(--ink,var(--ng-muted))
+}
+#media-ai-admin .mai-setting-icon svg{width:22px;height:22px}
+#media-ai-admin .mai-setting-icon[data-icon=descriptions]{--ink:var(--ng-accent)}
+#media-ai-admin .mai-setting-icon[data-icon=ocr]{--ink:light-dark(#305daa,#96c3ff)}
+#media-ai-admin .mai-setting-icon[data-icon=embeddings]{--ink:light-dark(#714fb3,#cbb6ff)}
+#media-ai-admin .mai-setting-icon[data-icon=faces]{--ink:light-dark(#a75525,#ffbd91)}
+#media-ai-admin .mai-setting-icon[data-icon=audio]{--ink:light-dark(#af3e67,#ffa1ba)}
+#media-ai-admin :is(.mai-checked-service,.mai-setting-label){display:grid;gap:3px;overflow-wrap:anywhere;line-height:1.4;color:var(--ng-text)}
+#media-ai-admin :is(.mai-checked-service,.mai-setting-label) strong{font-size:15px;font-weight:600;letter-spacing:-.012em}
+#media-ai-admin :is(.mai-checked-service,.mai-setting-label) small{display:block;color:var(--ng-muted);font-size:13px;font-weight:400}
+#media-ai-admin :is(.mai-checked-service,.mai-setting-label) small:empty{display:none}
+#media-ai-admin .mai-stage-status{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:5px 10px}
+#media-ai-admin .mai-stage-status::before{content:'';flex:none;width:6px;height:6px;border-radius:50%;background:currentColor}
+#media-ai-admin .mai-stage-status[data-state=offline]{background:color-mix(in srgb,var(--ng-danger) 9%,var(--ng-surface))}
+@media(hover:hover){
+ #media-ai-admin .mai-model>summary:hover{background:var(--ng-low)}
+ #media-ai-admin .mai-model-check>summary:hover strong{color:var(--ng-accent)}
+}
+
+/* Each body owns its spacing. Nested grids align control baselines and reserve
+   a separate row for hints, even when a translated label wraps. */
+#media-ai-admin .mai-section-body{
+ --row-gap:20px;--control-gap:8px;
+ display:grid;grid-template-columns:minmax(0,1fr);gap:var(--row-gap);
+ padding:16px var(--mai-gutter) 22px;
+}
+#media-ai-admin .mai-section-body :where(h4,label,p,button,details,summary,.mai-grid,.mai-actions,.mai-model-requirements,.mai-external-install){
+ margin:0;padding:0;max-width:100%;
+}
+#media-ai-admin .mai-section-body :is(.mai-muted,p,.mai-probe-feedback){
+ font-size:13px;font-weight:400;line-height:1.55;overflow-wrap:anywhere;color:var(--ng-muted)
+}
+#media-ai-admin .mai-section-body :is(.mai-error,p.mai-error){color:var(--ng-danger)}
+#media-ai-admin .mai-section-body :is(.mai-probe-feedback:empty,#mai-embedding-result:empty,.mai-actions:not(:has(> :not([hidden])))){display:none}
+#media-ai-admin .mai-section-body h4{font-size:15px;line-height:1.4;font-weight:650;color:var(--ng-text)}
+#media-ai-admin .mai-section-body label{
+ display:flex;flex-direction:column;gap:var(--control-gap);margin:0;
+ font-size:13px;font-weight:550;line-height:1.45;color:var(--ng-text);overflow-wrap:anywhere
+}
+#media-ai-admin .mai-section-body .mai-grid{margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:var(--row-gap)}
+#media-ai-admin .mai-section-body label:only-of-type{grid-column:1/-1}
+#media-ai-admin .mai-section-body label .mai-muted{font-size:12px}
+@supports(grid-template-rows:subgrid){
+ #media-ai-admin .mai-section-body .mai-grid{row-gap:var(--control-gap);align-items:stretch}
+ #media-ai-admin .mai-grid>label:not(.mai-check){
+  display:grid;grid-row:span 3;grid-template-rows:subgrid;align-items:end;row-gap:var(--control-gap)
+ }
+ #media-ai-admin .mai-grid>label>.mai-muted{align-self:start;padding-bottom:4px}
+}
+#media-ai-admin .mai-model :is(input:not([type=checkbox]),textarea,select){
+ width:100%;margin:0;height:46px;padding:10px 12px;border:1px solid var(--ng-line);border-radius:12px;line-height:1.45;
+ background-color:var(--ng-low);color:var(--ng-text);font-size:14px;font-weight:400;transition:border-color .15s,background-color .15s
+}
+#media-ai-admin .mai-model textarea{height:auto;min-height:120px;padding:14px;line-height:1.65}
+#media-ai-admin .mai-model select{
+ appearance:none;padding-inline-end:38px;text-overflow:ellipsis;
+ background-image:linear-gradient(45deg,transparent 45%,currentColor 45% 65%,transparent 65%),linear-gradient(-45deg,transparent 45%,currentColor 45% 65%,transparent 65%);
+ background-size:6px 6px;background-position:calc(100% - 19px) 52%,calc(100% - 14px) 52%;background-repeat:no-repeat
+}
+#media-ai-admin .mai-model :is(input,textarea,select):focus{background-color:var(--ng-surface);border-color:var(--ng-accent);outline-offset:1px}
+#media-ai-admin .mai-model :is(input,textarea,select):user-invalid{border-color:var(--ng-danger)}
+#media-ai-admin .mai-section-body .mai-check{display:flex;flex-direction:row;align-items:center;min-height:44px;gap:12px;cursor:pointer}
+#media-ai-admin .mai-section-body .mai-check input{flex:none}
+#media-ai-admin .mai-section-body .mai-enable-service{justify-content:space-between;font-size:15px}
+#media-ai-admin .mai-enable-service+.mai-muted{margin-top:calc(4px - var(--row-gap));padding-inline-end:52px}
+#media-ai-admin .mai-enable-service input[type=checkbox]{
+ order:1;appearance:none;display:flex;align-items:center;width:44px;height:26px;
+ background:var(--ng-muted);border:0;border-radius:20px;cursor:pointer;padding:3px;transition:background .16s
+}
+#media-ai-admin .mai-enable-service input[type=checkbox]::before{
+ content:'';display:block;width:20px;height:20px;background:var(--ng-surface);border-radius:50%;
+ box-shadow:0 1px 3px #0002;transition:transform .16s
+}
+#media-ai-admin .mai-enable-service input[type=checkbox]:checked{background:var(--ng-accent)}
+#media-ai-admin .mai-enable-service input[type=checkbox]:checked::before{transform:translateX(18px);background:var(--ng-on-accent)}
+#media-ai-admin .mai-enable-service input[type=checkbox]:disabled{opacity:.55;cursor:default}
+#media-ai-admin .mai-section-body :is(.mai-actions,.mai-model-actions){
+ display:flex;align-items:center;gap:10px 12px;flex-wrap:wrap
+}
+#media-ai-admin .mai-section-body .mai-model-actions{justify-content:space-between}
+#media-ai-admin .mai-model-actions .mai-actions{justify-content:flex-end;flex:1 1 270px}
+#media-ai-admin .mai-model-actions .mai-probe-feedback{max-width:30ch}
+#media-ai-admin .mai-model-actions .mai-probe-feedback[data-connected=true]{
+ display:inline-flex;align-items:center;gap:7px;color:var(--ng-accent);font-weight:550
+}
+#media-ai-admin .mai-model-actions .mai-probe-feedback[data-connected=true]::before{content:'✓';font-weight:700}
+#media-ai-admin .mai-section-body :is(button,.mai-external-install a){
+ display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;
+ margin:0;padding:10px 16px;font-size:13px;line-height:1.4;font-weight:600;
+ border-radius:14px;background:var(--ng-low);color:var(--ng-text);border:1px solid var(--ng-line);
+ text-align:center;overflow-wrap:anywhere;white-space:normal;height:auto;
+}
+#media-ai-admin .mai-section-body :is([data-test-models],#mai-embedding-test,[data-embedding-install],[data-faces-install]):enabled{
+ background:var(--ng-selected);color:var(--ng-on-selected);border-color:transparent
+}
+#media-ai-admin .mai-section-body :is(button,.mai-external-install a):hover:not(:disabled){background:var(--ng-soft)}
+#media-ai-admin .mai-section-body :is(.mai-model-requirements,.mai-external-install,#mai-embedding-result:not(:empty)){
+ background:var(--ng-low);border:1px solid var(--ng-line);border-radius:16px;
+ margin:0;padding:16px;font-size:13px;line-height:1.6;overflow-wrap:anywhere
+}
+#media-ai-admin .mai-model-requirements p+p{margin-top:8px}
+#media-ai-admin .mai-external-install .mai-actions{margin-top:12px}
+#media-ai-admin .mai-section-body :is(.mai-extra-content,.mai-prompt,.mai-fieldset){
+ display:grid;grid-template-columns:minmax(0,1fr);gap:var(--row-gap)
+}
+#media-ai-admin .mai-section-body .mai-fieldset{gap:16px}
+#media-ai-admin .mai-section-body .mai-prompt{gap:10px}
+#media-ai-admin .mai-prompt .mai-prompt-actions{justify-content:space-between}
+#media-ai-admin .mai-section-body .mai-extra{margin:0;padding:0;border-top:1px solid var(--ng-line)}
+#media-ai-admin .mai-section-body .mai-extra>summary{
+ display:flex;align-items:center;justify-content:space-between;gap:12px;list-style:none;padding:14px 2px 2px;
+ min-height:46px;color:var(--ng-accent);font-weight:600;font-size:14px;line-height:1.45;cursor:pointer
+}
+#media-ai-admin .mai-extra>summary::-webkit-details-marker{display:none}
+#media-ai-admin .mai-extra>summary::after{content:'+';font-size:22px;font-weight:400;margin-right:2px;line-height:1}
+#media-ai-admin .mai-extra[open]>summary::after{content:'−'}
+#media-ai-admin .mai-section-body .mai-extra-content{padding-top:18px}
+#media-ai-admin .mai-extra-content>.mai-fieldset+.mai-fieldset{border-top:1px solid var(--ng-line);padding-top:20px}
+#media-ai-admin .mai-section-body [data-admin-pipeline]{
+ display:grid;grid-template-columns:minmax(0,1fr) minmax(auto,46%);align-items:center;gap:10px var(--row-gap);
+ margin:0;padding:0 0 16px;border:0;border-bottom:1px solid var(--ng-line)
+}
+#media-ai-admin .mai-section-body [data-admin-pipeline] [data-processing-status]{margin-top:4px}
+#media-ai-admin [data-admin-pipeline] .mai-actions{justify-content:end}
+#media-ai-admin [data-admin-pipeline] .mai-processing-accounts{grid-column:1/-1;margin:0;color:var(--ng-accent);font-size:13px}
+#media-ai-admin [data-admin-pipeline] [data-processing-accounts]{color:var(--ng-text)}
+#media-ai-admin .mai-model-dialog :is(h3,p,.mai-actions,label,button){margin:0}
+#media-ai-admin .mai-model-dialog[open]{display:flex;flex-direction:column;gap:16px}
+#media-ai-admin .mai-model-dialog[open]>*{flex:none}
+#media-ai-admin .mai-model-dialog .mai-actions{gap:10px;padding-top:4px}
+#media-ai-admin .mai-model-dialog .mai-actions button{height:auto;min-height:44px;padding:10px 16px}
+
+/* In native Settings the parent controls scrolling. Keep the action row sticky
+   there. The gallery workspace reserves a separate row below the scroller. */
+#media-ai-admin #mai-savebar,#media-ai-admin #mai-save-feedback:not(:empty){
+ position:sticky;bottom:var(--mai-bottom);z-index:5;display:block;
+ margin:18px auto 0;padding:12px 14px 12px 20px;max-width:100%;
+ background:var(--ng-surface);border:1px solid var(--ng-line);border-radius:22px;
+ box-shadow:0 3px 8px #081e2110,0 12px 36px #071d2124;
+ animation:mai-rise .2s ease-out;overflow-wrap:anywhere
+}
+@supports(backdrop-filter:blur(16px)){
+ #media-ai-admin #mai-savebar{background:color-mix(in srgb,var(--ng-surface) 94%,transparent);backdrop-filter:blur(22px) saturate(135%)}
+}
+#media-ai-admin #mai-save-feedback:not(:empty){width:fit-content;padding:12px 24px;color:var(--ng-on-selected);background:var(--ng-selected);font-weight:600;pointer-events:none}
+#media-ai-admin .mai-save-line,#media-ai-admin .mai-save-actions{display:flex;align-items:center;gap:10px;justify-content:space-between}
+#media-ai-admin .mai-save-line [data-save-status]{font-size:14px;font-weight:600;line-height:1.35}
+#media-ai-admin .mai-save-line [data-state=dirty]::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ng-accent);margin-inline-end:10px;vertical-align:2px}
+#media-ai-admin .mai-save-actions{flex:none}
+#media-ai-admin #mai-savebar button{min-height:44px;margin:0;padding:10px 20px;border-radius:24px;font-weight:600;font-size:14px;line-height:1.3}
+#media-ai-admin #mai-savebar .primary:enabled{color:var(--ng-on-accent);background:var(--ng-accent);border-color:transparent}
+#media-ai-admin #mai-savebar .primary:enabled:hover{filter:brightness(.93)}
+#media-ai-admin #mai-discard{background:var(--ng-low);border-color:var(--ng-line)}
+#media-ai-admin #mai-discard:hover{background:var(--ng-soft)}
+#media-ai-admin #mai-save-error{color:var(--ng-danger)}
+#media-ai-admin :is(#mai-save-error,.mai-save-blocked){padding:10px 0 0;margin-top:8px;border-top:1px solid var(--ng-line);max-height:clamp(54px,18dvh,160px);overflow:auto;font-size:13px;line-height:1.45;gap:6px}
+#media-ai-admin .mai-save-blocked>span{min-width:0;max-height:clamp(44px,14dvh,100px);overflow:auto}
+#media-ai-admin #mai-savebar .mai-save-blocked{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;max-height:none}
+#media-ai-admin #mai-savebar [data-show-processing]{max-width:11em}
+#media-ai-admin #mai-savebar [data-show-processing]{font-size:13px;padding:8px 12px}
+#media-ai-admin:not(.mai-shell *) #mai-form :is(input,select,textarea,button,summary){scroll-margin-bottom:calc(var(--mai-save-height,0px) + var(--mai-bottom) + 10px)}
+#media-ai-admin #mai-save-feedback:empty{display:none}
+.mai-shell #media-ai-admin{
+ --mai-inset:36px;--mai-top:30px;
+ padding:0;overflow:hidden;scrollbar-gutter:auto
+}
+.mai-shell #media-ai-admin #mai-form{
+ display:flex;flex-direction:column;height:100%;min-height:0;
+ padding-bottom:var(--mai-keyboard,0px);
+}
+.mai-shell #media-ai-admin #mai-settings-scroll{
+ flex:1 1 auto;min-height:0;overflow:auto;scrollbar-gutter:stable both-edges;
+ padding:var(--mai-top) max(16px,calc(var(--mai-inset) - 15px)) 26px;scroll-padding-block:20px
+}
+.mai-shell #media-ai-admin #mai-form:has(#mai-savebar:not([hidden])) #mai-settings-scroll{padding-bottom:16px}
+.mai-shell #media-ai-admin #mai-savebar,.mai-shell #media-ai-admin #mai-save-feedback:not(:empty){
+ position:relative;bottom:auto;flex:none;
+ margin:10px auto calc(12px + env(safe-area-inset-bottom,0px));
+ background:var(--ng-surface);box-shadow:0 4px 16px #0e2e3010,0 1px 2px #0e2e3008;
+}
+.mai-shell #media-ai-admin #mai-savebar{width:calc(100% - var(--mai-inset) * 2)}
+.mai-shell #media-ai-admin #mai-save-feedback:not(:empty){background:var(--ng-selected)}
+@keyframes mai-rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media(max-width:850px){
+ #media-ai-admin{padding:22px 16px var(--mai-bottom);scrollbar-gutter:auto}
+ .mai-shell #media-ai-admin{--mai-inset:16px;--mai-top:22px}
+ .mai-shell #media-ai-admin #mai-settings-scroll{padding-inline:var(--mai-inset);scrollbar-gutter:auto}
+}
+@media(max-width:480px){
+ #media-ai-admin{padding-inline:12px}
+ .mai-shell #media-ai-admin{--mai-inset:12px}
+}
+@container(max-width:650px){
+ #media-ai-admin #mai-settings{--mai-gutter:16px}
+ #media-ai-admin .mai-connection-heading{flex-direction:column;align-items:stretch;gap:12px;padding-block:16px}
+ #media-ai-admin #mai-test{width:100%}
+ #media-ai-admin .mai-section-body{--row-gap:16px;padding:12px var(--mai-gutter) 16px}
+ #media-ai-admin .mai-section-body .mai-grid,#media-ai-admin .mai-section-body [data-admin-pipeline]{grid-template-columns:minmax(0,1fr)}
+ #media-ai-admin .mai-section-body .mai-grid{align-items:start;gap:16px}
+ #media-ai-admin .mai-section-body .mai-grid>label:not(.mai-check){display:flex;grid-row:auto;align-items:stretch}
+ #media-ai-admin .mai-section-body .mai-actions{justify-content:flex-start;gap:8px}
+ #media-ai-admin .mai-section-body :is(.mai-actions>button,.mai-external-install a){width:100%}
+ #media-ai-admin .mai-section-body .mai-model-actions .mai-actions{flex-basis:100%}
+ #media-ai-admin .mai-model-actions .mai-probe-feedback{max-width:100%}
+ #media-ai-admin .mai-enable-service+.mai-muted{padding:0}
+ #media-ai-admin .mai-model :is(input:not([type=checkbox]),textarea,select){font-size:16px}
+ #media-ai-admin .mai-save-line{flex-wrap:wrap;justify-content:center;gap:8px}
+ #media-ai-admin .mai-save-actions{width:100%;gap:8px}
+ #media-ai-admin #mai-savebar{padding:10px 12px}
+ #media-ai-admin #mai-savebar .mai-save-actions button{flex:1;padding:9px 10px}
+ #media-ai-admin #mai-savebar [data-show-processing]{max-width:8em}
+ #media-ai-admin .mai-save-line [data-save-status]{font-size:13px;text-align:center}
+ #media-ai-admin .mai-model>summary{gap:12px}
+}
+@container(max-width:490px){
+ #media-ai-admin .mai-model:has(.mai-stage-status)>summary{grid-template-columns:auto minmax(0,1fr) auto;row-gap:7px}
+ #media-ai-admin .mai-model:has(.mai-stage-status) .mai-setting-icon{grid-row:1/3;align-self:start}
+ #media-ai-admin .mai-stage-status{grid-column:2;padding:3px 9px;font-size:11.5px}
+ #media-ai-admin .mai-model:has(.mai-stage-status)>summary::after{grid-column:3;grid-row:1/3}
+ #media-ai-admin .mai-model-check>summary{grid-template-columns:minmax(0,1fr) auto;gap:7px}
+ #media-ai-admin .mai-model-check .mai-stage-status{grid-column:1}
+ #media-ai-admin .mai-model-check>summary::after{grid-column:2;grid-row:1/3}
+ #media-ai-admin .mai-model-facts dl{grid-template-columns:1fr;gap:0}
+ #media-ai-admin .mai-model-facts dt{margin-top:6px}
+ #media-ai-admin .mai-model-facts dt:first-child{margin:0}
+ #media-ai-admin .mai-model-facts dd{margin-bottom:3px}
+ #media-ai-admin .mai-save-blocked>[data-save-blocked-text]{flex:1;min-width:0}
+}
+@media(max-height:500px){
+ #media-ai-admin{--mai-bottom:calc(6px + env(safe-area-inset-bottom,0px) + var(--mai-keyboard,0px))}
+ #media-ai-admin #mai-savebar{padding:6px 10px}
+ .mai-shell #media-ai-admin #mai-savebar{margin-block:5px max(5px,env(safe-area-inset-bottom,0px))}
+ #media-ai-admin .mai-save-line{flex-wrap:nowrap;justify-content:space-between}
+ #media-ai-admin .mai-save-actions{width:auto;flex:none}
+ #media-ai-admin #mai-savebar .mai-save-actions button{flex:none;padding-inline:14px;white-space:nowrap}
+ #media-ai-admin .mai-save-line [data-save-status]{font-size:12px}
+ #media-ai-admin .mai-save-line [data-state=dirty]::before{display:none}
+ #media-ai-admin #mai-savebar .mai-save-blocked{margin-top:4px;padding-top:4px}
+ #media-ai-admin #mai-savebar .mai-save-blocked span{line-height:1.35;font-size:12px}
+}
+@media(max-height:500px) and (max-width:480px){
+ #media-ai-admin .mai-save-line [data-save-status]:not([data-state=error]){position:absolute;clip-path:inset(50%);width:1px;height:1px}
+ #media-ai-admin .mai-save-actions{width:100%;justify-content:space-evenly}
+ #media-ai-admin .mai-save-line:has([data-state=error]){flex-wrap:wrap}
+}
+@media(forced-colors:active){
+ #media-ai-admin .mai-enable-service input[type=checkbox]{appearance:auto}
+ #media-ai-admin .mai-enable-service input[type=checkbox]::before{content:none}
+}
+/* Personal processing. The save actions have their own row so neither a long
+   folder list nor a narrow viewport can scroll them away or cover a field. */
+#media-ai-user.mai {
+ --personal-width:1040px;
+ --personal-section-gap:24px;
+ --personal-panel-padding:20px;
+ --mai-bottom:calc(8px + env(safe-area-inset-bottom,0px) + var(--mai-keyboard,0px));
+ --personal-inset:24px;
+ display:flex;
+ flex-direction:column;
+ padding:0;
+ max-width:none;
+ min-height:0;
+ overflow:hidden;
+ scrollbar-gutter:auto;
+ background:var(--ng-bg);
+ color:var(--ng-text);
+}
+#media-ai-user #mai-personal-scroll {
+ flex:1 1 auto;
+ min-height:0;
+ overflow:auto;
+ padding:28px max(var(--personal-inset),calc((100% - var(--personal-width)) / 2)) 32px;
+ scroll-padding-block:20px;
+ scrollbar-gutter:stable;
+}
+#media-ai-user .mai-header {margin-bottom:var(--personal-section-gap)}
+#media-ai-user #mai-page-title {font-size:clamp(25px,2.4vw,32px);line-height:1.2;font-weight:690;letter-spacing:-.035em;color:var(--ng-text)}
+#media-ai-user .mai-header .mai-muted {font-size:14px;line-height:1.55;margin-top:6px}
+#media-ai-user :is(h3,summary,.mai-muted,.mai-check) {overflow-wrap:anywhere}
+#media-ai-user .mai-panel-icon {
+ display:block;
+ flex:none;
+ box-sizing:content-box;
+ padding:9px;
+ border-radius:14px;
+ background:var(--ng-selected);
+ color:var(--ng-on-selected);
+}
+#media-ai-user :is(button,input,select,summary):focus-visible {
+ outline:2px solid var(--ng-accent);
+ outline-offset:3px;
+}
+#media-ai-user .mai-bottom-savebar {
+ flex:none;
+ display:flex;
+ align-items:center;
+ gap:16px;
+ width:min(var(--personal-width),calc(100% - 24px));
+ box-sizing:border-box;
+ margin:8px auto var(--mai-bottom);
+ padding:12px 14px 12px 20px;
+ border:1px solid var(--ng-line);
+ border-radius:22px;
+ background:var(--ng-surface);
+ color:var(--ng-text);
+ box-shadow:0 3px 8px #081e2110,0 12px 36px #071d2124;
+}
+#media-ai-user #mai-user-selection-hint {font-size:14px;font-weight:600;overflow-wrap:anywhere;max-height:20dvh;overflow:auto}
+#media-ai-user .mai-bottom-savebar[data-state=dirty] #mai-user-selection-hint::before {content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ng-accent);margin-inline-end:10px;vertical-align:2px}
+#media-ai-user .mai-bottom-savebar:is([data-state=blocked],[data-state=error]) #mai-user-selection-hint {color:var(--ng-danger)}
+#media-ai-user .mai-save-actions {margin-inline-start:auto;display:flex;gap:10px;flex:none}
+#media-ai-user .mai-save-actions button {margin:0;min-height:44px;padding:10px 20px;font-weight:600;border-radius:24px}
+#media-ai-user #mai-user-selection-discard {background:transparent;border-color:transparent;color:var(--ng-text)}
+#media-ai-user #mai-user-selection-discard:hover:enabled {background:var(--ng-soft)}
+#media-ai-user #mai-user-selection-save:enabled {background:var(--ng-accent);color:var(--ng-on-accent);border-color:transparent}
+#media-ai-user #mai-user-selection-save:hover:enabled {filter:brightness(.93)}
+#media-ai-user #mai-user-selection-status:not(:empty) {
+ margin:4px auto var(--mai-bottom);
+ padding:10px 20px;
+ border-radius:24px;
+ color:var(--ng-on-selected);
+ background:var(--ng-selected);
+ font-weight:600;
+}
+#media-ai-user #mai-user-selection-status:not(:empty)::before {content:'✓';margin-inline-end:8px}
+
+/* Status and controls */
+#media-ai-user .mai-selection-bar {margin:0 0 var(--personal-section-gap);border-radius:20px;gap:16px;padding:var(--personal-panel-padding)}
+#media-ai-user .mai-selection-bar>div {flex:1;min-width:0}
+#media-ai-user .mai-selection-bar p {margin-top:3px;font-size:13px}
+#media-ai-user .mai-selection-bar button,#media-ai-user .mai-section-heading button {
+ display:inline-flex;
+ justify-content:center;
+ align-items:center;
+ gap:8px;
+ margin:0;
+ background:var(--ng-selected);
+ color:var(--ng-on-selected);
+ border:1px solid transparent;
+ font-weight:600;
+ border-radius:16px;
+}
+#media-ai-user .mai-section-heading button .mai-panel-icon {padding:0;background:transparent;color:inherit;width:18px;height:18px}
+#media-ai-user :is(.mai-section-heading,.mai-selection-bar) button:hover {border-color:var(--ng-accent)}
+#media-ai-user .mai-processing-options {gap:0 20px;margin:16px 0 var(--personal-section-gap)}
+#media-ai-user .mai-processing-options .mai-processing-card:nth-child(-n+4) {margin-bottom:20px}
+#media-ai-user .mai-processing-card>h3 {display:grid;grid-template-columns:auto minmax(0,1fr) auto;line-height:1.35;align-self:stretch}
+#media-ai-user .mai-processing-card>h3[data-state-label]::after {max-width:15ch;text-align:center;overflow-wrap:anywhere}
+#media-ai-user .mai-processing-card>.mai-data-count {margin:8px 0 0;font-size:30px;font-variant-numeric:tabular-nums;line-height:1.2}
+#media-ai-user .mai-processing-card>.mai-muted {font-size:13px;line-height:1.5;margin:6px 0 0}
+#media-ai-user .mai-pipeline-controls {gap:8px;margin:16px 0 14px}
+#media-ai-user .mai-processing-card .mai-run-surface {
+ background:none;
+ border:0;
+ border-radius:0;
+ padding:0;
+ margin:12px 0 0;
+ gap:8px;
+}
+#media-ai-user .mai-processing-card .mai-run-surface p:empty {display:none}
+#media-ai-user .mai-processing-card .mai-run-surface h4 {display:none}
+/* The heading already shows the phase. Keep the equivalent live region for
+   screen readers and show the filenames whenever a worker is active. */
+#media-ai-user .mai-processing-card:not([data-card-state=reset]) .mai-run-surface [role=status]:not(:has(*)) {
+ position:absolute;
+ width:1px;
+ height:1px;
+ clip-path:inset(50%);
+ overflow:hidden;
+}
+#media-ai-user .mai-processing-card .mai-run-surface #mai-faces-link {min-height:44px}
+#media-ai-user :is(.mai-data-section,.mai-help)>summary {min-height:44px;cursor:pointer;padding:10px 0}
+#media-ai-user .mai-data-section {margin-top:var(--personal-section-gap);padding:12px var(--personal-panel-padding);border-radius:20px}
+#media-ai-user .mai-data-section[open] {padding-bottom:var(--personal-panel-padding)}
+#media-ai-user .mai-data-section p {margin:12px 0 16px}
+#media-ai-user .mai-data-section .mai-actions {gap:8px}
+#media-ai-user .mai-data-section .mai-actions button {min-height:44px;margin:0}
+
+/* Folder selection, schedule and filters */
+#media-ai-user #mai-user-selection-fields {display:grid;grid-template-columns:minmax(0,1fr);gap:var(--personal-section-gap)}
+#media-ai-user .mai-selection-section {border-radius:20px;padding:var(--personal-panel-padding);margin:0}
+#media-ai-user .mai-selection-section>.mai-muted {font-size:13px;line-height:1.55;margin:16px 0 0}
+#media-ai-user #mai-pipeline-settings>.mai-help {margin:12px 0 0}
+#media-ai-user .mai-help p {margin:12px 0}
+#media-ai-user .mai-section-heading,#media-ai-user .mai-section-heading h3 {display:flex;align-items:center;gap:12px;margin:0}
+#media-ai-user .mai-section-heading {justify-content:space-between;flex-wrap:wrap}
+#media-ai-user .mai-section-heading h3,#media-ai-user .mai-selection-section>summary {font-size:16px;font-weight:600}
+#media-ai-user .mai-selected-folders {margin:16px 0 0;gap:16px}
+#media-ai-user #mai-user-excluded {margin:0 0 16px}
+#media-ai-user #mai-user-exclusions [data-pick-folder] {margin:0}
+#media-ai-user .mai-selected-folders>li {
+ display:grid;
+ grid-template-columns:minmax(0,1fr) auto;
+ background:var(--ng-low);
+ gap:16px;
+ border-radius:16px;
+ padding:16px;
+}
+#media-ai-user .mai-selected-folders>li>span {font-size:14px;font-weight:600}
+#media-ai-user .mai-folder-actions {grid-area:1/2;display:flex;gap:8px;flex-wrap:wrap}
+#media-ai-user .mai-folder-actions button {min-height:44px;margin:0;font-size:13px;background:var(--ng-surface);padding:6px 12px}
+#media-ai-user .mai-folder-stages {grid-column:1/-1;margin:0;gap:8px}
+#media-ai-user .mai-folder-stages .mai-check {min-height:44px;white-space:normal;cursor:pointer;line-height:1.35}
+#media-ai-user .mai-folder-stages .mai-check:has(input:disabled) {cursor:help}
+#media-ai-user .mai-folder-stages .mai-check:hover:has(input:enabled) {border-color:var(--ng-accent)}
+#media-ai-user .mai-selection-section input[type=checkbox] {width:18px;height:18px;flex:none;accent-color:var(--ng-accent)}
+#media-ai-user details.mai-selection-section {padding-block:0}
+#media-ai-user details.mai-selection-section[open] {padding-bottom:var(--personal-panel-padding)}
+#media-ai-user details.mai-selection-section[open]>summary {padding-bottom:16px;margin-bottom:16px}
+#media-ai-user details.mai-selection-section>summary {
+ display:grid;
+ grid-template-columns:auto minmax(0,1fr) auto auto;
+ align-items:center;
+ gap:4px 12px;
+ padding:16px 0;
+ list-style:none;
+ line-height:1.4;
+}
+#media-ai-user .mai-selection-section>summary::-webkit-details-marker {display:none}
+#media-ai-user .mai-selection-section>summary::before {display:none}
+#media-ai-user .mai-selection-section>summary::after {
+ content:'';
+ width:8px;
+ height:8px;
+ margin-inline:6px;
+ border-right:2px solid var(--ng-muted);
+ border-bottom:2px solid var(--ng-muted);
+ transform:rotate(45deg);
+}
+#media-ai-user .mai-selection-section[open]>summary::after {transform:rotate(225deg)}
+#media-ai-user .mai-selection-section>summary small {font-size:13px;color:var(--ng-muted);font-weight:500;max-width:32ch}
+#media-ai-user #mai-user-schedule .mai-check {min-height:44px;cursor:pointer;margin:0 0 12px}
+#media-ai-user .mai-selection-section .mai-grid {align-items:start;gap:20px;margin:0}
+#media-ai-user .mai-selection-section .mai-grid label {min-width:0;margin:0;gap:8px;font-size:13px;font-weight:600;line-height:1.4}
+#media-ai-user .mai-selection-section label>.mai-muted {margin:0;font-weight:400;line-height:1.45}
+#media-ai-user #mai-user-faces-filters .mai-grid {grid-template-columns:repeat(3,minmax(0,1fr))}
+#media-ai-user .mai-selection-section .mai-grid input {background:var(--ng-low)}
+#media-ai-user .mai-selection-section input:user-invalid {border-color:var(--ng-danger)}
+@supports(grid-template-rows:subgrid) {
+ @media(min-width:851px) {
+  #media-ai-user #mai-user-faces-filters .mai-grid label {display:grid;grid-row:span 3;grid-template-rows:subgrid;align-self:stretch;align-items:start}
+ }
+}
+
+/* Files and activities */
+#media-ai-user .mai-library-toolbar,#media-ai-user #mai-pipeline-logs>.mai-actions {
+ display:grid;
+ grid-template-columns:repeat(5,minmax(0,1fr));
+ align-items:end;
+ gap:16px;
+ padding:var(--personal-panel-padding);
+ border:1px solid var(--ng-line);
+ border-radius:20px;
+ background:var(--ng-surface);
+ margin-bottom:var(--personal-section-gap);
+}
+#media-ai-user #mai-pipeline-logs>.mai-actions {grid-template-columns:1fr 1fr 1.5fr auto}
+#media-ai-user .mai-library-toolbar .mai-search {grid-column:1/5}
+#media-ai-user .mai-library-toolbar>button {grid-column:5;grid-row:1}
+#media-ai-user :is(.mai-library-toolbar,#mai-pipeline-logs>.mai-actions)>label {min-width:0;margin:0;font-size:13px;font-weight:600;line-height:1.4;gap:8px}
+#media-ai-user :is(.mai-library-toolbar,#mai-pipeline-logs>.mai-actions) :is(input,select,button) {
+ min-width:0;
+ width:100%;
+ min-height:44px;
+ margin:0;
+ border-radius:12px;
+ font-size:14px;
+}
+#media-ai-user :is(.mai-library-toolbar,#mai-pipeline-logs>.mai-actions) select {
+ padding-inline-end:30px;
+ appearance:none;
+ background-color:var(--ng-low);
+ background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(-45deg,transparent 50%,currentColor 50%);
+ background-position:right 16px center,right 11px center;
+ background-repeat:no-repeat;
+ background-size:5px 5px;
+}
+#media-ai-user .mai-library-toolbar select:has(option:checked:not([value=all])) {background-color:var(--ng-selected)}
+#media-ai-user .mai-user-file>button,#media-ai-user button.mai-folder-delete-btn,#media-ai-user button.mai-stage-delete-btn {min-height:44px}
+#media-ai-user .mai-library-summary {padding:16px;border-radius:16px;margin-bottom:16px}
+#media-ai-user .mai-library-summary-head {gap:16px}
+#media-ai-user .mai-library-trail {gap:8px}
+#media-ai-user .mai-library-summary button {margin:0;min-height:44px;padding:6px 12px}
+#media-ai-user .mai-user-folder-row {margin-bottom:12px;gap:12px;padding:12px;border-radius:16px}
+#media-ai-user .mai-user-file {margin-bottom:12px!important;padding:16px!important;gap:12px!important;border-radius:16px}
+#media-ai-user .mai-user-badges {gap:8px}
+#media-ai-user .mai-user-file>button {margin:0}
+#media-ai-user .mai-library-pagination {margin-top:16px;gap:12px}
+
+/* Confirmation, folder picker and results */
+#media-ai-user .mai-model-dialog {padding:var(--personal-panel-padding);border-radius:20px}
+#media-ai-user .mai-model-dialog>h3 {margin:0 0 16px}
+#media-ai-user .mai-model-dialog>h3[tabindex="-1"]:focus {outline:none}
+#media-ai-user .mai-model-dialog>p {margin:0 0 16px}
+#media-ai-user .mai-model-dialog .mai-actions {margin:16px 0 0;gap:8px;padding:0}
+#media-ai-user .mai-model-dialog .mai-file-delete-actions {padding-top:16px}
+#media-ai-user .mai-model-dialog .mai-actions button {min-height:44px;margin:0}
+#media-ai-user #mai-user-picker-breadcrumbs {margin:0 0 16px;gap:8px}
+#media-ai-user #mai-user-picker-breadcrumbs button {margin:0}
+#media-ai-user #mai-user-picker-message:not(:empty) {margin-top:16px}
+#media-ai-user .mai-scope-delete-options {margin:0;gap:8px}
+#media-ai-user #mai-user-result-content h4 {margin:16px 0 8px}
+#media-ai-user #mai-user-result-content p {margin:0 0 12px}
+#media-ai-user #mai-user-result-close {margin:16px 0 0}
+
+@media(max-width:1050px) {
+ #media-ai-user .mai-processing-options {gap:20px}
+ #media-ai-user .mai-processing-options .mai-processing-card:nth-child(-n+4) {margin-bottom:0}
+ #media-ai-user .mai-library-toolbar {grid-template-columns:repeat(3,minmax(0,1fr))}
+ #media-ai-user .mai-library-toolbar .mai-search {grid-column:1/-1}
+ #media-ai-user .mai-library-toolbar>button {grid-area:auto}
+}
+@media(max-width:850px) {
+ .mai-shell[data-area=personal][data-embedded=true] #app-navigation.mai-navigation {gap:8px}
+ .mai-shell[data-area=personal][data-embedded=true] #app-navigation.mai-navigation .mai-nav-header {margin-inline-start:auto;order:1}
+ .mai-shell[data-area=personal][data-embedded=true] #app-navigation.mai-navigation .mai-nav-links {order:2;gap:8px}
+ .mai-shell[data-area=personal][data-embedded=true] #app-navigation.mai-navigation .mai-nav-links a {min-height:44px}
+ #media-ai-user #mai-pipeline-logs>.mai-actions {grid-template-columns:repeat(2,minmax(0,1fr))}
+ #media-ai-user #mai-user-faces-filters .mai-grid {grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:640px) {
+ #media-ai-user.mai {--personal-inset:12px;--personal-panel-padding:16px;--personal-section-gap:20px}
+ #media-ai-user #mai-personal-scroll {padding-block:20px 24px;scrollbar-gutter:auto}
+ #media-ai-user .mai-header {margin-inline:4px}
+ #media-ai-user .mai-header .mai-muted {font-size:13px}
+ #media-ai-user .mai-section-heading {gap:16px}
+ #media-ai-user .mai-selection-bar button,#media-ai-user .mai-section-heading button,#media-ai-user #mai-user-exclusions [data-pick-folder],#media-ai-user .mai-data-section .mai-actions button {width:100%}
+ #media-ai-user .mai-selected-folders>li {grid-template-columns:minmax(0,1fr);padding:12px}
+ #media-ai-user .mai-folder-actions {grid-area:auto}
+ #media-ai-user .mai-folder-actions button {flex:1 1 auto;max-width:100%}
+ #media-ai-user .mai-library-context-actions,#media-ai-user .mai-library-context-actions button,#media-ai-user .mai-user-folder-row button.mai-folder-delete-btn {width:100%}
+ #media-ai-user .mai-folder-stages .mai-check {padding:6px 10px;gap:6px;font-size:13px;flex:1 1 124px}
+ #media-ai-user details.mai-selection-section>summary {grid-template-columns:auto minmax(0,1fr) auto;gap:3px 10px}
+ #media-ai-user .mai-selection-section>summary small {grid-area:2/2;max-width:none}
+ #media-ai-user .mai-selection-section>summary .mai-panel-icon {grid-row:1/3}
+ #media-ai-user .mai-selection-section>summary::after {grid-area:1/3/3}
+ #media-ai-user .mai-library-toolbar {grid-template-columns:repeat(2,minmax(0,1fr))}
+ #media-ai-user :is(.mai-library-toolbar,#mai-pipeline-logs>.mai-actions) :is(input,select) {font-size:16px}
+ #media-ai-user .mai-bottom-savebar {flex-direction:column;align-items:stretch;gap:8px;padding:10px}
+ #media-ai-user #mai-user-selection-hint {font-size:13px;text-align:center;line-height:1.4;max-height:16dvh}
+ #media-ai-user .mai-save-actions {margin:0}
+ #media-ai-user .mai-save-actions button {flex:1;min-width:0;padding:8px}
+}
+@media(max-width:500px) {
+ #media-ai-user .mai-processing-card>h3 {grid-template-columns:auto minmax(0,1fr);gap:4px 10px}
+ #media-ai-user .mai-processing-card>h3 .mai-panel-icon {grid-row:1/3}
+ #media-ai-user .mai-processing-card>h3[data-state-label]::after {grid-area:2/2;justify-self:start;max-width:none}
+ #media-ai-user .mai-library-toolbar,#media-ai-user #mai-pipeline-logs>.mai-actions {grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:360px) {
+ .mai-shell[data-area=personal][data-embedded=true] #app-navigation.mai-navigation:has(.mai-gallery-link+.mai-gallery-link) :is(.mai-gallery-link,#mai-nav-toggle) {padding-inline:7px;gap:4px}
+ .mai-shell[data-area=personal][data-embedded=true] #app-navigation.mai-navigation .mai-gallery-link svg {display:none}
 }

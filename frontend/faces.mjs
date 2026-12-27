@@ -2399,7 +2399,11 @@ export function createPeopleController({
         next = data.next ?? null; hasMore = Boolean(data.more);
       } catch (err) {
         if (!valid() || req !== request) return;
-        if (error) { error.textContent = err.message || tr('Fehler beim Laden'); error.hidden = false; }
+        if (error) {
+          error.textContent = err.message || tr('Fehler beim Laden');
+          error.hidden = false;
+          error.scrollIntoView?.({ block: 'nearest' });
+        }
       } finally {
         if (valid() && req === request) { fetching = false; renderTargets(); }
       }
@@ -2460,7 +2464,11 @@ export function createPeopleController({
           return res || { success: true };
         } catch (err) {
           if (!valid()) return null;
-          if (error) { error.textContent = err.message || tr('Die Anfrage konnte nicht abgeschlossen werden.'); error.hidden = false; }
+          if (error) {
+            error.textContent = err.message || tr('Die Anfrage konnte nicht abgeschlossen werden.');
+            error.hidden = false;
+            error.scrollIntoView?.({ block: 'nearest' });
+          }
           if (err.status === 409) {
             // Keep the explanation visible; synchronize only after the user closes the stale dialog.
             finish();
@@ -2539,6 +2547,7 @@ export function createPeopleController({
       if (!error) return showError(err);
       error.textContent = err?.message || tr('Die Anfrage konnte nicht abgeschlossen werden.');
       error.hidden = false;
+      error.scrollIntoView?.({ block: 'nearest' });
     };
 
     function row(person, label, count) {
@@ -2812,7 +2821,14 @@ export function createPeopleController({
       done(false);
     };
     dialog.showModal();
-    input.focus();
+    // Read the warning before opening a soft keyboard or scrolling to the last field.
+    const body = dialog.querySelector('.ch-dialog-body');
+    if (body && (body.scrollHeight > body.clientHeight || window.matchMedia('(pointer:coarse)').matches)) {
+      body.scrollTop = 0;
+      cancelBtn?.focus();
+    } else {
+      input.focus();
+    }
   }
 
   function onGalleryChange(newGallery) {

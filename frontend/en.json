@@ -112,6 +112,8 @@
   " · gespeicherte Vorschauen": " · saved previews",
   "Dieses Videoformat wird vom Browser nicht unterstützt. Über „Original öffnen“ kannst du es herunterladen.": "This video format is unsupported by your browser. Download it through Open original.",
   "Keine Vorschau verfügbar. Öffne das Original.": "No preview available. Open the original.",
+  "Original nicht verfügbar. Vorschau wird angezeigt.": "Original unavailable. Showing preview.",
+  "Keine gespeicherte Vorschau verfügbar.": "No saved preview available.",
   "Die gespeicherte Karte konnte nicht gestartet werden.": "The saved map could not start.",
   "Karte konnte nicht geladen werden.": "The map could not load.",
   " mit Standort": " with location",

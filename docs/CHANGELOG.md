@@ -1,5 +1,12 @@
 # Version history
 
+## 0.4.53 — 2026-12-28
+
+- Server settings group related services and show their status at a glance. When image analysis and OCR use the same connection and return matching results, one expandable check shows the model details for both.
+- Save and Discard stay in reach while you edit server or personal processing settings. Failed saves keep the draft available for another attempt.
+- Updated spacing, labels and touch targets in the gallery, processing views and settings. Folder selection and dialog actions remain accessible on small screens and in landscape.
+- Photos keep their preview while the original opens. If loading fails, the preview and the link to the original remain available.
+
 ## 0.4.52 — 2026-12-27
 
 - Updated gallery navigation, dialogs and settings for narrow screens. The light and dark themes now follow the NextGallery Android app. Browser history restores the selected view and edits survive failed saves.

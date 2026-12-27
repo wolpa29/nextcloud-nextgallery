@@ -17,7 +17,7 @@ window.MediaAIWorkspace={create({root,tr}){
    nav.dataset.collapsed='true';toggle?.setAttribute('aria-expanded','false');
    if(location.hash!=='#settings')history[options.fromHistory?'replaceState':'pushState'](null,'','#settings');
   }
-  root.scrollTop=0;root.dispatchEvent(new Event('media-ai-view'));
+  (root.querySelector('#mai-settings-scroll')||root).scrollTop=0;root.dispatchEvent(new Event('media-ai-view'));
  }
  const route=()=>show('settings',{fromHistory:true});
  if(nav){
