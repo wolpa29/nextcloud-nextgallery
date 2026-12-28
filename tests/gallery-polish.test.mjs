@@ -97,7 +97,7 @@ test('Short landscape navigation keeps settings feedback in view and People opti
    return el.getBoundingClientRect().top-el.parentElement.querySelector('summary').getBoundingClientRect().bottom;
   });
   assert.ok(Math.abs(gap-10)<=1,'Menu spacing at '+height+'px height was '+gap+'px');
-  for(const id of ['ch-people-share-sorting','ch-people-help-toggle','ch-people-reset'])await assertReachable(page,'#'+id);
+  for(const id of ['ch-people-recognition','ch-people-share-sorting','ch-people-help-toggle','ch-people-reset'])await assertReachable(page,'#'+id);
   await menu.locator('summary').press('Escape');
   assert.equal(await menu.evaluate(el=>el.open),false);
   assert(await menu.locator('summary').evaluate(el=>document.activeElement===el));

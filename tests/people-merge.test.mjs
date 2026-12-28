@@ -120,6 +120,12 @@ test('People: single merge can reverse direction before saving and keeps survivi
   await page.locator('#ch-people-grid [data-id="a"]').click();
   await page.locator('#ch-people-merge').click();
   await page.locator('#ch-people-merge-targets [data-target-id="b"]').click();
+  assert.equal(await page.locator('#ch-people-merge-browse').isVisible(),false);
+  assert.equal(await page.locator('#ch-people-merge-picked').isVisible(),false);
+  await page.getByRole('button',{name:'Auswahl ändern'}).click();
+  assert.equal(await page.locator('#ch-people-merge-ok').isDisabled(),true);
+  assert.equal(await page.evaluate(()=>window.writes.length),0);
+  await page.locator('#ch-people-merge-targets [data-target-id="b"]').click();
   await page.locator('#ch-people-merge-swap').click();
   assert.match(await page.locator('#ch-people-merge-selection-preview').textContent(),/Bleibt bestehen: Ada/);
   await page.locator('#ch-people-merge-ok').click();

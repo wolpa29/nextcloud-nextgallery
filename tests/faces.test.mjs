@@ -2514,7 +2514,10 @@ test('DOM: Re-sorting a person previews the moves, applies the chosen rest and c
   assert.equal(ok.disabled, false);
 
   const rest = elements.get('ch-people-resort-new');
+  assert.equal(ok.textContent, '5 Fotos neu zuordnen');
   rest.checked = true; rest.onchange();
+  assert.equal(ok.textContent, '10 Fotos neu zuordnen');
+  assert.equal(calls.filter(c => c.endpoint === 'subjects/vale/resort').length,1);
   assert.match(texts(), /Neue unbenannte Personen.*5 Fotos/);
   assert.match(texts(), /Bleiben bei Valentina.*2 Fotos/);
 

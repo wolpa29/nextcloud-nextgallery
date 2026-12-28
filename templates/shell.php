@@ -31,10 +31,6 @@ $tr = static fn(string $text): string => $isGerman ? $text : ($english[$text] ??
   </section>
   <section id="ch-map-view" hidden><div class="ch-map-top"><p id="ch-map-count"><?php p($tr('Fotos und Videos mit Standort')); ?></p><button id="ch-map-reset"><?php p($tr('Weltkarte')); ?></button></div><div id="ch-map" role="region" aria-label="<?php p($tr('Weltkarte mit Medienstandorten')); ?>"></div><p class="ch-map-note"><?php p($tr('Kartendaten: Natural Earth · Lokal geladen, ohne externe Kartenanfragen.')); ?></p></section>
   <section id="ch-people-view" class="ch-panel" hidden>
-   <div class="ch-people-intro">
-    <p><?php p($tr('Deine Fotos, nach Personen sortiert. Namen sind optional.')); ?></p>
-    <?php if (!empty($_['context']['aiUrl'])): ?><a class="ch-button" href="<?php p($_['context']['aiUrl']); ?>"><?php p($tr('Erkennung verwalten')); ?> <span aria-hidden="true">↗</span></a><?php endif; ?>
-   </div>
    <div class="ch-people-toolbar">
     <div class="ch-filters ch-people-filter-group" role="group" aria-label="<?php p($tr('Filter')); ?>">
      <div class="ch-people-filter-pills" role="group" aria-label="<?php p($tr('Ansicht wählen')); ?>">
@@ -59,9 +55,10 @@ $tr = static fn(string $text): string => $isGerman ? $text : ($english[$text] ??
     <div class="ch-people-toolbar-actions">
      <button id="ch-people-refresh" class="ch-button" aria-label="<?php p($tr('Aktualisieren')); ?>" title="<?php p($tr('Aktualisieren')); ?>"><span data-icon="refresh"></span></button>
      <details id="ch-people-options" class="ch-people-options">
-      <summary><?php p($tr('Verwalten')); ?> <span aria-hidden="true" data-icon="chevron"></span></summary>
+      <summary aria-label="<?php p($tr('Verwalten')); ?>" title="<?php p($tr('Verwalten')); ?>"><span class="ch-people-manage-text"><?php p($tr('Verwalten')); ?></span><span class="ch-people-manage-icon" aria-hidden="true" data-icon="settings"></span><span aria-hidden="true" data-icon="chevron"></span></summary>
       <div class="ch-people-options-panel">
      <button type="button" id="ch-people-share-sorting" class="ch-button" title="<?php p($tr('Sortierung mit anderen Benutzern dieser Galerie teilen oder übernehmen')); ?>"><span data-icon="share"></span><?php p($tr('Sortierung teilen')); ?></button>
+    <?php if (!empty($_['context']['aiUrl'])): ?><a class="ch-button" id="ch-people-recognition" href="<?php p($_['context']['aiUrl']); ?>"><span data-icon="processing"></span><?php p($tr('Erkennung verwalten')); ?></a><?php endif; ?>
      <button type="button" id="ch-people-help-toggle" class="ch-button" aria-expanded="false"><span data-icon="help"></span><?php p($tr('Hilfe & Tipps')); ?></button>
      <button id="ch-people-reset" class="ch-button ch-danger" aria-label="<?php p($tr('Personenerkennung zurücksetzen')); ?>"><span data-icon="reset"></span><?php p($tr('Zurücksetzen')); ?></button>
       </div>
@@ -70,6 +67,7 @@ $tr = static fn(string $text): string => $isGerman ? $text : ($english[$text] ??
    </div>
    <div id="ch-people-filter-explainer" class="ch-people-explainer" role="note"></div>
    <section id="ch-people-guide" class="ch-people-guide" hidden>
+    <p class="ch-hint"><?php p($tr('Deine Fotos, nach Personen sortiert. Namen sind optional.')); ?> <?php p($tr('Personen mit mehreren Fotos oder einem Namen. Weitere Treffer findest du unter „Seltene Personen“ und „Gefilterte Gesichter“.')); ?></p>
     <div class="ch-people-guide-grid">
      <div class="ch-people-guide-card">
       <strong><?php p($tr('Was bewirken meine Korrekturen?')); ?></strong>
@@ -81,7 +79,7 @@ $tr = static fn(string $text): string => $isGerman ? $text : ($english[$text] ??
      </div>
      <div class="ch-people-guide-card">
       <strong><?php p($tr('Unbekannte Personen & Titelbild ändern')); ?></strong>
-      <p><?php p($tr('Personen im Hintergrund, die du nicht kennst, verschiebst du mit „Kenne ich nicht“ in den Sammelordner „Unbekannte Personen“. In der Personenansicht kannst du außerdem jedes Foto per Klick auf „★ Titelbild“ als neues Vorschaubild festlegen.')); ?></p>
+      <p><?php p($tr('Über „Weitere Aktionen“ und „Kenne ich nicht“ verschiebst du eine Person in „Unbekannte Personen“. Für ein neues Titelbild wählst du ein Foto aus und tippst auf „Als Titelbild“.')); ?></p>
      </div>
     </div>
    </section>
@@ -125,8 +123,7 @@ $tr = static fn(string $text): string => $isGerman ? $text : ($english[$text] ??
    </div>
    <div id="ch-person-detail" class="ch-person-detail" hidden>
     <div class="ch-person-detail-bar">
-     <button id="ch-people-back" class="ch-button">← <?php p($tr('Zur Übersicht')); ?></button>
-     <button type="button" id="ch-people-next-suggestion" class="ch-button" title="<?php p($tr('Nächste Person mit offenem Vorschlag in dieser Liste öffnen')); ?>" hidden><?php p($tr('Nächster Vorschlag')); ?> →</button>
+     <button id="ch-people-back" class="ch-button" aria-label="<?php p($tr('Zur Übersicht')); ?>" title="<?php p($tr('Zur Übersicht')); ?>"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
      <div id="ch-people-detail-avatar" class="ch-people-detail-avatar"></div>
      <div class="ch-people-detail-title-wrap">
       <div class="ch-people-detail-title-row">
@@ -141,11 +138,17 @@ $tr = static fn(string $text): string => $isGerman ? $text : ($english[$text] ??
       <p id="ch-people-detail-count" class="ch-hint"></p>
      </div>
      <div class="ch-person-detail-actions">
+      <button type="button" id="ch-people-resort" class="ch-button" title="<?php p($tr('Fotos dieser Person erneut mit allen anderen Personen vergleichen und eindeutige Treffer dorthin verschieben')); ?>"><?php p($tr('Neu sortieren')); ?></button>
+      <button id="ch-people-merge" class="ch-button ch-primary"><?php p($tr('Manuell verbinden')); ?></button>
+      <details class="ch-people-options" id="ch-person-actions">
+       <summary aria-label="<?php p($tr('Weitere Aktionen')); ?>" title="<?php p($tr('Weitere Aktionen')); ?>"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4" cy="10" r="1.8"/><circle cx="10" cy="10" r="1.8"/><circle cx="16" cy="10" r="1.8"/></svg></summary>
+       <div class="ch-people-options-panel">
       <button type="button" id="ch-people-inspect-self" class="ch-button" title="<?php p($tr('Volles Bild mit markiertem Gesichtsausschnitt ansehen')); ?>"><?php p($tr('Bildkontext')); ?></button>
       <button type="button" id="ch-people-toggle-stranger" class="ch-button" title="<?php p($tr('Person in den Sammelordner „Unbekannte Personen“ verschieben')); ?>"><?php p($tr('Kenne ich nicht')); ?></button>
       <button id="ch-people-toggle-hide" class="ch-button"><?php p($tr('Ausblenden')); ?></button>
-      <button type="button" id="ch-people-resort" class="ch-button" title="<?php p($tr('Fotos dieser Person erneut mit allen anderen Personen vergleichen und eindeutige Treffer dorthin verschieben')); ?>"><?php p($tr('Neu sortieren')); ?></button>
-      <button id="ch-people-merge" class="ch-button ch-primary"><?php p($tr('Zusammenführen')); ?></button>
+       </div>
+      </details>
+     <button type="button" id="ch-people-next-suggestion" class="ch-button" title="<?php p($tr('Nächste Person mit offenem Vorschlag in dieser Liste öffnen')); ?>" hidden><?php p($tr('Nächster Vorschlag')); ?> →</button>
       <button id="ch-people-resolve" class="ch-button" hidden><?php p($tr('Überprüfung auflösen')); ?></button>
      </div>
     </div>
@@ -153,14 +156,13 @@ $tr = static fn(string $text): string => $isGerman ? $text : ($english[$text] ??
     <details id="ch-people-similar" class="ch-people-similar" aria-labelledby="ch-people-similar-title" open hidden>
      <summary class="ch-people-similar-head">
        <h3 id="ch-people-similar-title"><?php p($tr('Vielleicht dieselbe Person')); ?></h3>
-       <span aria-hidden="true" data-icon="chevron"></span>
+       <span id="ch-people-similar-count"></span><span aria-hidden="true" data-icon="chevron"></span>
      </summary>
-       <p class="ch-hint"><?php p($tr('Vergleiche zuerst die Fotos. Entscheide dann, ob es dieselbe oder eine andere Person ist.')); ?></p>
      <div id="ch-people-similar-list" class="ch-people-similar-list" role="list"></div>
     </details>
     <div id="ch-people-similar-status" class="ch-people-similar-status" role="status" hidden><span id="ch-people-similar-message"></span><button type="button" id="ch-people-similar-retry" class="ch-button"><?php p($tr('Erneut versuchen')); ?></button></div>
     <div class="ch-person-media-toolbar">
-     <p class="ch-hint"><?php p($tr('Falsche Zuordnung? Wähle die betroffenen Fotos aus, um sie zu korrigieren.')); ?></p>
+     <p class="ch-hint"><?php p($tr('Fotos zum Korrigieren auswählen')); ?></p>
      <button type="button" id="ch-people-toggle-boxes" class="ch-button ch-button-sm active" aria-pressed="true"><?php p($tr('✓ Gesichtsrahmen an')); ?></button>
     </div>
     <div id="ch-person-selection-bar" class="ch-selection-bar" hidden>
@@ -267,11 +269,13 @@ $tr = static fn(string $text): string => $isGerman ? $text : ($english[$text] ??
   <dialog id="ch-people-merge-dialog" aria-labelledby="ch-people-merge-title">
    <form method="dialog" class="ch-dialog-head"><h2 id="ch-people-merge-title"><?php p($tr('Person zusammenführen')); ?></h2><button aria-label="<?php p($tr('Schließen')); ?>" class="ch-dialog-close"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button></form>
    <div class="ch-dialog-body">
-    <p id="ch-people-merge-subtitle"><?php p($tr('Wähle, welche Person bestehen bleibt. Die anderen Gruppen werden ihr zugeordnet.')); ?></p>
+    <p id="ch-people-merge-subtitle" tabindex="-1"><?php p($tr('Wähle, welche Person bestehen bleibt. Die anderen Gruppen werden ihr zugeordnet.')); ?></p>
     <div id="ch-people-merge-picked" class="ch-people-merge-list ch-people-merge-picked" role="group" aria-label="<?php p($tr('Ausgewählte Gruppen')); ?>"></div>
     <details id="ch-people-merge-browse" open>
-    <summary><?php p($tr('Weitere Zielperson suchen')); ?></summary>
+    <summary><?php p($tr('Personen aus allen Galerien')); ?></summary>
     <div class="ch-merge-toolbar">
+     <input type="search" id="ch-people-merge-search" placeholder="<?php p($tr('Personen suchen …')); ?>" aria-label="<?php p($tr('Personen suchen')); ?>">
+     <select id="ch-people-merge-filter" aria-label="<?php p($tr('Filter')); ?>"></select>
      <div class="ch-people-merge-filters" role="group" aria-label="<?php p($tr('Filter')); ?>">
       <button type="button" class="ch-seg-btn active" data-merge-filter="all"><?php p($tr('Übersicht')); ?></button>
       <button type="button" class="ch-seg-btn" data-merge-filter="single"><?php p($tr('Seltene Personen')); ?></button>
@@ -279,14 +283,13 @@ $tr = static fn(string $text): string => $isGerman ? $text : ($english[$text] ??
       <button type="button" class="ch-seg-btn" data-merge-filter="filtered"><?php p($tr('Gefilterte Gesichter')); ?></button>
       <button type="button" class="ch-seg-btn" data-merge-filter="hidden"><?php p($tr('Ausgeblendet')); ?></button>
      </div>
-     <input type="search" id="ch-people-merge-search" placeholder="<?php p($tr('In allen deinen Galerien nach Namen suchen …')); ?>" aria-label="<?php p($tr('Personen suchen')); ?>">
     </div>
     <div id="ch-people-merge-targets" class="ch-people-merge-list"></div>
     <div id="ch-people-merge-more-wrap" class="ch-panel-actions" hidden>
      <button type="button" id="ch-people-merge-more" class="ch-button"><?php p($tr('Weitere laden')); ?></button>
     </div>
     </details>
-    <div id="ch-people-merge-selection-preview" class="ch-people-merge-selection-preview"></div>
+    <div id="ch-people-merge-selection-preview" class="ch-people-merge-selection-preview" tabindex="-1" aria-live="polite"></div>
     <p id="ch-people-merge-error" class="ch-error-banner" role="alert" hidden></p>
    </div>
    <div class="ch-confirm-actions">
@@ -336,15 +339,19 @@ $tr = static fn(string $text): string => $isGerman ? $text : ($english[$text] ??
    <form method="dialog" class="ch-dialog-head"><h2 id="ch-people-resort-title"><?php p($tr('Person neu sortieren')); ?></h2><button aria-label="<?php p($tr('Schließen')); ?>" class="ch-dialog-close"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button></form>
    <div class="ch-dialog-body">
     <p id="ch-people-resort-text" class="ch-hint"></p>
-    <label class="ch-people-share-toggle-row ch-people-resort-absent" for="ch-people-resort-absent">
-     <input type="checkbox" id="ch-people-resort-absent">
-     <span><strong id="ch-people-resort-absent-label"></strong><small id="ch-people-resort-absent-hint"></small></span>
-    </label>
     <div id="ch-people-resort-summary" class="ch-people-resort-summary" role="status" aria-live="polite"></div>
     <label id="ch-people-resort-new-row" class="ch-people-share-toggle-row" for="ch-people-resort-new" hidden>
      <input type="checkbox" id="ch-people-resort-new">
      <span><strong id="ch-people-resort-new-label"></strong><small id="ch-people-resort-new-hint"></small></span>
     </label>
+    <label class="ch-people-share-toggle-row ch-people-resort-absent" for="ch-people-resort-absent">
+     <input type="checkbox" id="ch-people-resort-absent">
+     <span><strong id="ch-people-resort-absent-label"></strong><small id="ch-people-resort-absent-hint"></small></span>
+    </label>
+    <details class="ch-resort-help">
+     <summary><?php p($tr('Wie funktioniert der Vergleich?')); ?></summary>
+     <p><?php p($tr('NextGallery vergleicht automatisch zugeordnete Fotos mit anderen Personen und verschiebt eindeutige Treffer. Wähle vorher passende Fotos als Vergleich aus. Sie bleiben bei dieser Person, außer du markierst sie als abwesend.')); ?></p>
+    </details>
     <p id="ch-people-resort-error" class="ch-error-banner" role="alert" hidden></p>
    </div>
    <div class="ch-confirm-actions">

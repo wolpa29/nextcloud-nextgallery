@@ -870,3 +870,157 @@
 @media(forced-colors:active){
  #nextgallery :is(button[aria-checked=true],button[aria-pressed=true],[aria-current=true],[aria-current=page]){outline:2px solid Highlight;outline-offset:-3px}
 }
+
+/* Preview the change first. Keep reassignment controls together below it. */
+#nextgallery #ch-people-resort-dialog .ch-dialog-body{display:flex;flex-direction:column;gap:14px}
+#nextgallery #ch-people-resort-dialog .ch-dialog-body>*{flex:none;margin:0}
+#nextgallery #ch-people-resort-dialog .ch-dialog-body p{margin:0;font-size:13px;line-height:1.55}
+#nextgallery #ch-people-resort-summary:not(:empty){border-radius:18px;background:var(--ng-low);padding:14px;gap:8px}
+#nextgallery #ch-people-resort-summary .ch-resort-preview-title{font-size:14px;font-weight:650;margin-bottom:2px;color:var(--ng-text)}
+#nextgallery .ch-people-resort-row{min-height:48px;line-height:1.4;background:var(--ng-surface);gap:8px;flex:none}
+#nextgallery #ch-people-resort-dialog .ch-people-share-toggle-row{padding:2px 0;gap:12px;line-height:1.4;font-size:14px}
+#nextgallery #ch-people-resort-dialog input[type=checkbox]{margin-top:1px}
+#nextgallery #ch-people-resort-dialog label span{min-width:0}
+#nextgallery #ch-people-resort-dialog .ch-people-resort-absent:has(:checked){background:var(--ng-low);border-inline-start:3px solid var(--ng-danger);padding:12px;border-radius:12px}
+#nextgallery .ch-resort-help{border-top:1px solid var(--ng-line);font-size:13px}
+#nextgallery .ch-resort-help summary{cursor:pointer;line-height:1.5;padding:12px 0;font-weight:600;color:var(--ng-accent)}
+#nextgallery .ch-resort-help p{color:var(--ng-muted)}
+@media(max-width:420px){
+ #nextgallery #ch-people-resort-summary:not(:empty){padding:10px}
+ #nextgallery #ch-people-resort-dialog .ch-confirm-actions button{font-size:13px;padding-inline:12px;min-width:0;white-space:normal}
+ #nextgallery #ch-people-resort-dialog .ch-confirm-actions{flex-wrap:nowrap}
+}
+#nextgallery #ch-people-resort-dialog #ch-people-resort-cancel{flex:none;white-space:nowrap}
+
+/* People overview and correction controls. */
+/* People overview and detail. Keep the gallery visible while reviewing matches. */
+#nextgallery .ch-people-toolbar{align-items:center;padding:0;border:0;background:transparent;gap:12px;margin-bottom:12px}
+#nextgallery #ch-people-guide>p{margin:0 0 12px}
+#nextgallery .ch-people-options>summary{justify-content:center}
+#nextgallery .ch-people-toolbar .ch-people-options-panel{max-height:min(320px,max(210px,50dvh));gap:2px}
+#nextgallery #ch-people-recognition{display:flex;justify-content:flex-start;align-items:center;gap:12px;min-height:44px;width:100%;margin:0;padding:10px 12px;text-align:left;background:transparent;border:0;font:inherit;color:var(--ng-text);white-space:normal}
+#nextgallery #ch-people-recognition:hover{background:var(--ng-soft)}
+#nextgallery #ch-people-options .ch-people-manage-icon{display:none}
+#nextgallery .ch-people-list-tools{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin:0 0 16px}
+#nextgallery .ch-people-list-tools>p{flex:1;min-width:0;margin:0 auto 0 0;font-weight:600;line-height:1.35;overflow-wrap:anywhere}
+#nextgallery .ch-people-grid{gap:20px 16px;grid-template-columns:repeat(auto-fill,minmax(132px,1fr))}
+#nextgallery .ch-people-grid>.ch-person-card{padding:0 0 4px;gap:2px;justify-content:flex-start;border:0;background:transparent;height:auto;white-space:normal}
+#nextgallery .ch-people-grid>.ch-person-card:is(:hover,.is-selected){background:var(--ng-selected)}
+#nextgallery .ch-people-grid>.ch-person-card.is-selected{box-shadow:0 0 0 3px var(--ng-accent)}
+#nextgallery .ch-person-card .ch-person-thumb-wrap{margin:0 0 5px;border-radius:16px}
+#nextgallery .ch-person-card .ch-person-count{font-size:12px;font-weight:500;line-height:1.4;color:var(--ng-muted)}
+#nextgallery .ch-person-card .ch-person-name{margin:0;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#nextgallery #ch-person-detail{gap:14px}
+#nextgallery .ch-person-detail-bar{gap:10px 12px;padding:0;border:0;margin:0;justify-content:flex-start}
+#nextgallery #ch-people-back,#nextgallery #ch-person-actions>summary{display:flex;justify-content:center;align-items:center;border-radius:50%;width:44px;height:44px;min-height:44px;padding:0;flex:none}
+#nextgallery .ch-people-detail-title-wrap{flex:1 1 190px;min-width:0}
+#nextgallery .ch-people-detail-title-wrap h2{line-height:1.35;overflow-wrap:anywhere}
+#nextgallery .ch-people-detail-title-wrap p{margin:0}
+#nextgallery .ch-people-detail-title-row{gap:4px 12px}
+#nextgallery #ch-people-rename-btn{font-size:13px;border:0;padding:0;background:transparent;color:var(--ng-accent)}
+#nextgallery #ch-people-rename-input{width:100%;min-width:0}
+#nextgallery .ch-people-rename-bar button{min-height:44px}
+#nextgallery .ch-person-detail-actions{gap:8px}
+#nextgallery #ch-person-actions .ch-people-options-panel{max-height:min(230px,60dvh)}
+#nextgallery #ch-person-actions .ch-people-options-panel button{flex:none}
+#nextgallery .ch-people-similar{padding:0 14px;border:1px solid var(--ng-line);border-radius:16px;margin:0;background:var(--ng-surface)}
+#nextgallery .ch-people-similar-head{min-height:46px;gap:8px;justify-content:flex-start}
+#nextgallery #ch-people-similar-count{display:inline-flex;align-items:center;justify-content:center;min-width:24px;padding:2px 6px;border-radius:12px;background:var(--ng-selected);color:var(--ng-on-selected);font-size:12px;font-weight:700}
+#nextgallery .ch-people-similar-head>span:last-child{margin-inline-start:auto}
+#nextgallery .ch-people-similar-list{display:flex;align-items:stretch;overflow-x:auto;gap:12px;padding:4px 2px 12px;scroll-snap-type:x proximity}
+#nextgallery .ch-people-similar-item{flex:0 0 min(94%,370px);padding:10px;display:grid;grid-template-columns:48px minmax(0,1fr) auto;grid-template-rows:auto auto 1fr;gap:0 10px;align-items:center;scroll-snap-align:start}
+#nextgallery .ch-people-similar-item:only-child{flex-basis:100%;padding:0;border:none;background:transparent}
+#nextgallery .ch-people-similar-item button.ch-person-thumb-clickable{width:48px;height:48px;margin:0;padding:0;border-radius:50%}
+#nextgallery .ch-people-similar-item .ch-person-name,#nextgallery .ch-people-similar-item .ch-person-count{margin:0;white-space:normal;overflow-wrap:anywhere;line-height:1.4}
+#nextgallery .ch-people-similar-item .ch-person-count{font-weight:500;color:var(--ng-muted)}
+#nextgallery .ch-people-similar-item .ch-person-thumb-clickable+.ch-person-count{grid-row:1/span 2}
+#nextgallery .ch-people-similar-item .ch-people-similar-actions{display:contents}
+#nextgallery .ch-people-similar-item .ch-people-similar-actions button{min-width:0;min-height:44px;margin:8px 0 0;padding:6px 8px;line-height:1.25;font-size:13px;overflow-wrap:anywhere}
+#nextgallery .ch-people-similar-item button.ch-people-inspect-btn{grid-area:1/3/3/4;margin:0;background:var(--ng-low)}
+#nextgallery .ch-people-similar-actions button:first-child{grid-column:1/3}
+#nextgallery .ch-people-similar-actions button:nth-child(3):not(.ch-people-inspect-btn){grid-column:1/-1}
+#nextgallery .ch-person-media-toolbar{padding:0;gap:10px;background:transparent;border:0;flex-wrap:nowrap}
+#nextgallery .ch-person-media-toolbar .ch-hint{margin:0;font-size:13px;line-height:1.4}
+#nextgallery #ch-people-toggle-boxes{min-height:44px;font-size:13px;flex-shrink:0}
+#nextgallery .ch-person-media-grid{gap:8px;grid-template-columns:repeat(auto-fill,minmax(128px,1fr))}
+@media(min-width:1024px){
+ #nextgallery .ch-people-similar-item:not(:only-child){flex-basis:calc((100% - 12px) / 2)}
+}
+@media(min-width:1300px){
+ #nextgallery .ch-people-similar-item:not(:only-child){flex-basis:calc((100% - 24px) / 3)}
+}
+@media(min-width:1050px){
+ #nextgallery .ch-people-similar-item:only-child{grid-template-columns:48px minmax(80px,1fr) repeat(3,auto);grid-template-rows:1fr 1fr}
+ #nextgallery .ch-people-similar-item:only-child .ch-people-similar-actions{display:flex;flex-flow:row wrap;gap:8px;grid-area:1/3/3/-1}
+ #nextgallery .ch-people-similar-item:only-child .ch-people-similar-actions button{margin:0;padding-inline:14px}
+}
+@media(max-width:700px){
+ #nextgallery .ch-people-toolbar{grid-template-columns:minmax(0,1fr) auto;gap:8px}
+ #nextgallery .ch-people-toolbar-actions{width:auto;gap:8px}
+ #nextgallery #ch-people-refresh{width:44px;padding:0}
+ #nextgallery #ch-people-options>summary{width:44px;padding:0}
+ #nextgallery #ch-people-options :is(.ch-people-manage-text,[data-icon=chevron]){display:none}
+ #nextgallery #ch-people-options .ch-people-manage-icon{display:inline-flex}
+ #nextgallery #ch-people-options .ch-people-manage-icon .ch-icon{width:20px;height:20px}
+ #nextgallery .ch-people-list-tools>p{font-size:12px}
+ #nextgallery .ch-people-list-tools :is(label.ch-people-context-toggle,#ch-people-select-mode){padding-inline:8px;font-size:13px}
+ #nextgallery .ch-people-grid{gap:14px 10px;grid-template-columns:repeat(auto-fill,minmax(98px,1fr))}
+ #nextgallery .ch-person-card .ch-person-badge{font-size:10px;max-width:calc(100% - 8px);white-space:normal;overflow-wrap:anywhere}
+ #nextgallery .ch-person-card .ch-person-badge-suggestion{left:4px;bottom:4px}
+ #nextgallery .ch-person-detail-bar{gap:12px 10px}
+ #nextgallery .ch-people-detail-title-wrap{flex:1;min-width:0}
+ #nextgallery .ch-person-detail-actions{width:100%;justify-content:flex-end}
+ #nextgallery .ch-person-detail-actions>button{padding-inline:8px;font-size:13px;white-space:normal}
+ #nextgallery .ch-people-similar{padding-inline:10px}
+ #nextgallery .ch-person-media-grid{gap:6px;grid-template-columns:repeat(3,minmax(0,1fr))}
+ #nextgallery .ch-people-similar-item{gap:0 6px}
+ #nextgallery .ch-people-similar-item .ch-people-similar-actions button{font-size:12px;padding-inline:6px}
+}
+@media(max-width:369px){
+ #nextgallery .ch-person-detail-actions>button{font-size:12px;padding-inline:4px}
+ #nextgallery .ch-people-similar-item{grid-template-columns:44px minmax(0,1fr) 88px;padding:6px;flex-basis:96%}
+ #nextgallery .ch-people-similar-item button.ch-person-thumb-clickable{width:44px;height:44px}
+ #nextgallery .ch-people-similar-item .ch-people-similar-actions button{padding-inline:3px}
+ #nextgallery #ch-people-toggle-boxes{font-size:12px;padding-inline:6px}
+}
+#nextgallery .ch-person-media-quick{justify-content:flex-end;left:4px;right:4px;bottom:4px}
+#nextgallery .ch-person-media-quick button.ch-person-media-quick-btn{display:flex;align-items:center;justify-content:center;min-height:40px;height:40px;width:40px;min-width:0;padding:0;border-radius:50%;background:rgba(15,23,42,.76)}
+#nextgallery .ch-person-media-quick button.ch-person-media-quick-btn:hover{background:var(--ng-accent);color:var(--ng-on-accent)}
+#nextgallery .ch-person-media-cover-badge{right:4px;padding-inline:5px;font-size:10px}
+@media(max-width:700px),(hover:none){
+ #nextgallery .ch-person-media-tile:not(.is-selected):not(:focus-within) .ch-person-media-quick{opacity:0;pointer-events:none}
+ #nextgallery .ch-person-media-tile.is-selected .ch-person-media-quick{opacity:1;pointer-events:auto}
+}
+@media(max-width:340px){
+ #nextgallery .ch-person-media-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+/* Separate picking a person from checking the direction of a merge. */
+#nextgallery #ch-people-merge-subtitle{margin:0 0 8px;font-weight:600}
+#nextgallery #ch-people-merge-dialog .ch-merge-toolbar{margin:4px 0 12px}
+#nextgallery #ch-people-merge-search{width:100%;margin:0;font-size:16px;min-height:44px}
+#nextgallery .ch-people-merge-filters{gap:4px}
+#nextgallery .ch-people-merge-filters button{min-height:44px;padding-inline:8px}
+#nextgallery #ch-people-merge-targets{margin:0;max-height:none;overflow:visible}
+#nextgallery .ch-people-merge-selection-preview{margin:0;padding:0;border:0;background:transparent}
+#nextgallery .ch-people-merge-compare-bar{grid-template-columns:minmax(0,1fr) 16px minmax(0,1fr);gap:6px}
+#nextgallery .ch-people-merge-arrow{text-align:center;transform:none}
+#nextgallery .ch-people-merge-chip{padding:10px;border-radius:16px;background:var(--ng-low)}
+#nextgallery .ch-people-merge-chip img{width:60px;height:60px}
+#nextgallery .ch-people-merge-chip>span{display:grid;min-width:0;gap:3px;line-height:1.35}
+#nextgallery .ch-people-merge-chip strong{font-size:15px}
+#nextgallery .ch-people-merge-preview-actions{display:flex;flex-wrap:nowrap;gap:8px;margin:12px 0 16px}
+#nextgallery .ch-people-merge-preview-actions button{flex:1;min-width:0;padding-inline:6px}
+#nextgallery .ch-people-merge-selection-preview>.ch-button{margin-top:14px;min-height:44px;width:100%}
+@media(max-width:600px){
+ #nextgallery .ch-people-merge-chip{flex-direction:column;text-align:center;padding:8px 4px;gap:6px}
+ #nextgallery .ch-people-merge-chip>span{max-width:100%}
+ #nextgallery .ch-people-merge-preview-actions button{font-size:13px}
+}
+#nextgallery #ch-people-merge-filter{display:none}
+@media(max-width:700px),(max-height:480px){
+ #nextgallery #ch-people-merge-browse .ch-people-merge-filters{display:none}
+ #nextgallery #ch-people-merge-filter{display:block;width:100%;margin:0;min-height:44px;font-size:16px}
+}
+@media(max-height:480px) and (min-width:600px){
+ #nextgallery #ch-people-merge-browse .ch-merge-toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+}

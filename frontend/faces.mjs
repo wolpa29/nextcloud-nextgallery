@@ -266,6 +266,7 @@ export function createPeopleController({
       filtered: tr('Gesichter unter deinen eingestellten Qualitätsgrenzen. Sie können auch bekannte Personen zeigen. Prüfe die Fotos, bevor du sie bestätigst oder zuordnest.'),
       hidden: tr('Ausgeblendete Personen, die in den normalen Ansichten nicht angezeigt werden.')
     };
+    exp.hidden = filter === 'all';
     exp.textContent = descriptions[filter] || descriptions.all;
   }
 
@@ -823,6 +824,8 @@ export function createPeopleController({
 
   async function openSubject(subject) {
     similarGeneration++;
+    const options = $('ch-person-actions');
+    if (options) options.open = false;
     selectedSubject = { ...subject };
     subjectMedia = [];
     subjectCursor = null;
@@ -908,6 +911,8 @@ export function createPeopleController({
     if (!section || !list) return;
     list.replaceChildren();
     section.hidden = similarItems.length === 0;
+    const total = $('ch-people-similar-count');
+    if (total) total.textContent = String(similarItems.length);
     for (const other of similarItems) {
       const item = document.createElement('div');
       item.className = 'ch-people-similar-item';
@@ -1206,7 +1211,8 @@ export function createPeopleController({
           const coverBtn = document.createElement('button');
           coverBtn.type = 'button';
           coverBtn.className = 'ch-person-media-quick-btn';
-          coverBtn.textContent = '★ ' + tr('Titelbild');
+          coverBtn.setAttribute('aria-label', tr('Als Titelbild'));
+          coverBtn.innerHTML = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m12 2 3 6.5 7 .9-5.1 5 1.3 7L12 18l-6.2 3.4 1.3-7L2 9.4l7-.9Z"/></svg>';
           coverBtn.title = tr('Dieses Gesicht als Vorschaubild der Person festlegen');
           coverBtn.onclick = (e) => {
             e.stopPropagation();
@@ -1218,7 +1224,8 @@ export function createPeopleController({
         const inspectBtn = document.createElement('button');
         inspectBtn.type = 'button';
         inspectBtn.className = 'ch-person-media-quick-btn';
-        inspectBtn.textContent = tr('Ausschnitt');
+        inspectBtn.setAttribute('aria-label', tr('Volles Foto mit markiertem Gesichtsausschnitt ansehen'));
+        inspectBtn.innerHTML = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 8V3h5m8 0h5v5M3 16v5h5m8 0h5v-5"/><circle cx="12" cy="12" r="4"/></svg>';
         inspectBtn.title = tr('Volles Foto mit markiertem Gesichtsausschnitt ansehen');
         inspectBtn.onclick = (e) => {
           e.stopPropagation();
@@ -2064,7 +2071,29 @@ export function createPeopleController({
 
   const retrySimilar = $('ch-people-similar-retry');
   if (retrySimilar) retrySimilar.onclick = () => loadSimilar();
-  for (const id of ['ch-people-share-sorting', 'ch-people-help-toggle', 'ch-people-reset']) {
+  const personOptions = $('ch-person-actions');
+  if (personOptions) {
+    const trigger = personOptions.querySelector('summary');
+    personOptions.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || !personOptions.open) return;
+      event.preventDefault();
+      personOptions.open = false;
+      trigger.focus();
+    });
+    personOptions.addEventListener('click', event => {
+      if (event.target.closest('button')) personOptions.open = false;
+    });
+    personOptions.addEventListener('toggle', () => {
+      if (personOptions.open) personOptions.querySelector('.ch-people-options-panel').scrollIntoView({block:'nearest'});
+    });
+    for (const type of ['pointerdown', 'focusin']) {
+      (dialogRoot || root).addEventListener(type, event => {
+        if (personOptions.open && !personOptions.contains(event.target)) personOptions.open = false;
+      });
+    }
+  }
+
+  for (const id of ['ch-people-share-sorting', 'ch-people-recognition', 'ch-people-help-toggle', 'ch-people-reset']) {
     $(id)?.addEventListener('click', () => {
       const options = $('ch-people-options');
       if (options) options.open = false;
@@ -2269,11 +2298,13 @@ export function createPeopleController({
     if (title) title.textContent = tr(isMove ? 'Ausgewählte Fotos zu Person verschieben' : 'Personen zusammenführen');
     const subtitle = $d('ch-people-merge-subtitle');
     if (subtitle) subtitle.textContent = isMove
-      ? tr('Wähle die Person aus allen deinen Galerien, der die ausgewählten Fotos zugeordnet werden sollen.')
-      : tr('Wähle, welche Person bestehen bleibt. Du kannst Personen aus allen deinen Galerien zuordnen.');
+      ? tr('Wähle die Person, der die ausgewählten Fotos zugeordnet werden sollen.')
+      : basePeople.length === 1
+        ? tr('Mit wem möchtest du {name} zusammenführen?', { name: subjectDisplayName(basePeople[0]) })
+        : tr('Wähle, welche Person bestehen bleibt. Die anderen Gruppen werden ihr zugeordnet.');
     if (searchInput) searchInput.value = '';
     if (error) error.hidden = true;
-    const controls = () => [...dialog.querySelectorAll('button, input')];
+    const controls = () => [...dialog.querySelectorAll('button, input, select')];
     // A previous merge closes the dialog while its controls are still disabled; reopen with them usable.
     controls().forEach(el => { el.disabled = false; });
 
@@ -2301,14 +2332,33 @@ export function createPeopleController({
       if (person.cover_id) {
         const img = document.createElement('img'); img.src = personPreviewUrl(person.cover_id, person); img.alt = ''; el.append(img);
       }
-      const copy = document.createElement('span'); copy.textContent = `${label}: ${description(person)}`; el.append(copy);
+      const copy = document.createElement('span');
+      const role = document.createElement('span'); role.textContent = label + ': ';
+      const name = document.createElement('strong'); name.textContent = subjectDisplayName(person);
+      const count = document.createElement('span'); count.textContent = personPhotoCount(person);
+      copy.append(role, name, count); el.append(copy);
       return el;
+    }
+    function showStep() {
+      renderPicked(); renderTargets(); renderPreview();
+      const body = dialog.querySelector('.ch-dialog-body');
+      if (body) body.scrollTop = 0;
+      const focus = target ? selectionPreview : subtitle;
+      focus?.focus({ preventScroll: true });
     }
     function choose(person, external = false) {
       if (!valid() || busy) return;
       if (external) partner = person;
       target = person;
-      renderPicked(); renderTargets(); renderPreview();
+      showStep();
+    }
+    function changeSelection() {
+      if (!valid() || busy) return;
+      if (browse) browse.open = isMove || basePeople.length === 1 || Boolean(partner);
+      partner = null;
+      target = null;
+      if (error) error.hidden = true;
+      showStep();
     }
     function choice(person, external = false) {
       const button = document.createElement('button');
@@ -2330,7 +2380,7 @@ export function createPeopleController({
     }
     function renderPicked() {
       if (!picked) return;
-      picked.hidden = isMove;
+      picked.hidden = isMove || Boolean(target) || basePeople.length === 1;
       picked.replaceChildren();
       if (!isMove) for (const person of people()) picked.append(choice(person));
     }
@@ -2338,18 +2388,26 @@ export function createPeopleController({
       okBtn.disabled = busy || !target || (!isMove && sources().length === 0) || sources().length > 500;
       okBtn.textContent = tr(isMove ? 'Fotos verschieben' : 'Jetzt zusammenführen');
       if (!selectionPreview) return;
+      if (subtitle) subtitle.hidden = Boolean(target);
+      if (browse) browse.hidden = Boolean(target);
+      selectionPreview.hidden = !target;
       selectionPreview.replaceChildren();
-      if (!target) {
-        const hint = document.createElement('p'); hint.className = 'ch-hint';
-        hint.textContent = tr('Tippe auf die Person, die bestehen bleiben soll.'); selectionPreview.append(hint); return;
-      }
+      if (!target) return;
       const bar = document.createElement('div'); bar.className = 'ch-people-merge-compare-bar';
       const incoming = document.createElement('div'); incoming.className = 'ch-people-merge-sources';
       if (isMove) incoming.textContent = formatPhotoCount(detectionIds.length, tr, locale);
       else for (const source of sources()) incoming.append(chip(source, tr('Wird hinzugefügt')));
       const arrow = document.createElement('span'); arrow.className = 'ch-people-merge-arrow'; arrow.textContent = '→'; arrow.setAttribute('aria-hidden', 'true');
-      const kept = chip(target, tr('Bleibt bestehen')); kept.classList.add('is-target');
+      const kept = chip(target, tr(isMove ? 'Zielperson' : 'Bleibt bestehen')); kept.classList.add('is-target');
       bar.append(incoming, arrow, kept); selectionPreview.append(bar);
+      const actions = document.createElement('div'); actions.className = 'ch-people-merge-preview-actions';
+      if (!isMove && people().length === 2 && sources().length === 1) {
+        const swap = document.createElement('button'); swap.type = 'button'; swap.className = 'ch-button'; swap.id = 'ch-people-merge-swap';
+        swap.textContent = tr('Richtung umkehren'); swap.onclick = () => choose(sources()[0]); actions.append(swap);
+      }
+      const change = document.createElement('button'); change.type = 'button'; change.className = 'ch-button';
+      change.textContent = tr('Auswahl ändern'); change.onclick = changeSelection; actions.append(change);
+      selectionPreview.append(actions);
       const note = document.createElement('p'); note.className = 'ch-hint';
       note.textContent = isMove ? tr('Nur die ausgewählten Fotos wechseln die Zuordnung.')
         : tr('Name und Titelbild der Zielperson haben Vorrang. Fehlende Angaben werden aus den anderen Gruppen ergänzt. Die Zuordnung gilt für dein Konto in allen Galerien. Originalfotos bleiben erhalten.');
@@ -2364,14 +2422,9 @@ export function createPeopleController({
         undoNote.textContent = tr('Du kannst die hinzugefügten Fotos anschließend wieder abtrennen. Frühere Namen und Titelbilder werden dabei nicht wiederhergestellt.');
         selectionPreview.append(undoNote);
       }
-      const actions = document.createElement('div'); actions.className = 'ch-people-merge-preview-actions';
       const inspect = document.createElement('button'); inspect.type = 'button'; inspect.className = 'ch-button';
-      inspect.textContent = tr('Ganzes Bild & Fotos prüfen'); inspect.onclick = () => openInspectDialog(target, { canMerge: false }); actions.append(inspect);
-      if (!isMove && people().length === 2 && sources().length === 1) {
-        const swap = document.createElement('button'); swap.type = 'button'; swap.className = 'ch-button'; swap.id = 'ch-people-merge-swap';
-        swap.textContent = tr('Richtung umkehren'); swap.onclick = () => choose(sources()[0]); actions.append(swap);
-      }
-      selectionPreview.append(actions);
+      inspect.textContent = tr('Ganzes Bild & Fotos prüfen'); inspect.onclick = () => openInspectDialog(target, { canMerge: false });
+      selectionPreview.append(inspect);
     }
     function renderTargets() {
       container.replaceChildren();
@@ -2409,12 +2462,18 @@ export function createPeopleController({
       }
     }
     const filters = dialog.querySelectorAll('[data-merge-filter]');
+    const filterSelect = $d('ch-people-merge-filter');
+    if (filterSelect) {
+      filterSelect.replaceChildren(...Array.from(filters, btn => new Option(btn.textContent, btn.dataset.mergeFilter)));
+      filterSelect.onchange = () => filters[filterSelect.selectedIndex]?.click();
+    }
     filters.forEach(btn => {
       const active = btn.dataset.mergeFilter === mergeFilter;
       btn.classList.toggle('active', active); btn.setAttribute('aria-pressed', String(active));
       btn.onclick = () => {
         if (busy || mergeFilter === btn.dataset.mergeFilter) return;
         mergeFilter = btn.dataset.mergeFilter;
+        if (filterSelect) filterSelect.value = mergeFilter;
         filters.forEach(b => { b.classList.toggle('active', b === btn); b.setAttribute('aria-pressed', String(b === btn)); });
         load(true);
       };
@@ -2535,10 +2594,10 @@ export function createPeopleController({
     if (absentInput) absentInput.checked = false;
     if (text) text.hidden = false;
     if (absentLabel) absentLabel.textContent = tr('{name} ist in dieser Galerie nicht zu sehen', { name });
-    if (absentHint) absentHint.textContent = tr('Dann werden alle Fotos von {name} in dieser Galerie verteilt, auch selbst zugeordnete. Fotos ohne eindeutigen Treffer werden zu neuen, unbenannten Personen. {name} in anderen Galerien bleibt unverändert.', { name });
+    if (absentHint) absentHint.textContent = tr('Auch manuelle Zuordnungen werden aufgelöst. Unklare Treffer bilden neue Personen. Andere Galerien bleiben unverändert.');
     if (text) text.textContent = keepIds.length
-      ? tr('Die ausgewählten {count} bleiben bei {name}. Alle anderen automatisch zugeordneten Fotos in dieser Galerie werden erneut mit allen Personen verglichen und nur bei einem eindeutigen Treffer verschoben. Deine Auswahl und die Fotos, die du selbst zugeordnet hast, dienen dabei als Vergleich für {name}.', { count: formatPhotoCount(selectedDetections.size, tr, locale), name })
-      : tr('Alle automatisch zugeordneten Fotos von {name} in dieser Galerie werden erneut mit allen Personen verglichen und nur bei einem eindeutigen Treffer verschoben. Fotos, die du selbst zugeordnet oder bestätigt hast, bleiben und dienen als Vergleich. Tipp: Wähle vorher einige sicher richtige Fotos aus – sie bleiben ebenfalls bei {name} und verbessern den Vergleich.', { name });
+      ? tr('Deine Auswahl ({count}) und manuell bestätigte Fotos bleiben bei {name}. Nur diese Galerie wird neu sortiert.', { count: formatPhotoCount(selectedDetections.size, tr, locale), name })
+      : tr('Nur diese Galerie wird neu sortiert. Selbst zugeordnete oder bestätigte Fotos bleiben bei {name}.', { name });
     const request = (dryRun) => api(`subjects/${encodeURIComponent(subject.id)}/resort`, {
       method: 'POST',
       body: JSON.stringify(buildResortPayload({ keep_ids: keepIds, rest: newInput?.checked ? 'new' : 'stay', dry_run: dryRun, rules_revision: revision, absent: absent() }))
@@ -2577,11 +2636,10 @@ export function createPeopleController({
       const targets = Array.isArray(summary.targets) ? summary.targets : [];
       const parts = [];
       const intro = document.createElement('p');
-      intro.textContent = tr('{count} werden verglichen.', { count: formatPhotoCount(summary.checked, tr, locale) });
+      intro.className = 'ch-resort-preview-title';
+      intro.textContent = tr('Vorschau · {count} geprüft', { count: formatPhotoCount(summary.checked, tr, locale) });
       parts.push(intro);
       if (targets.length) {
-        const heading = document.createElement('p');
-        heading.textContent = tr('Eindeutig passend zu anderen Personen:');
         const list = document.createElement('div');
         list.className = 'ch-people-resort-list';
         list.setAttribute('role', 'list');
@@ -2590,7 +2648,7 @@ export function createPeopleController({
           r.setAttribute('role', 'listitem');
           list.append(r);
         }
-        parts.push(heading, list);
+        parts.push(list);
       } else {
         const none = document.createElement('p');
         none.textContent = tr('Kein Foto passt eindeutig zu einer anderen Person.');
@@ -2603,15 +2661,23 @@ export function createPeopleController({
       if (!absent() || stay > 0) parts.push(row(subject, tr('Bleiben bei {name}', { name }), stay));
       summaryEl.replaceChildren(...parts);
       if (newRow) newRow.hidden = absent() || !(summary.rest > 0);
-      if (newLabel) newLabel.textContent = tr('{count} ohne eindeutigen Treffer als neue, unbenannte Personen gruppieren', { count: formatPhotoCount(summary.rest, tr, locale) });
-      if (newHint) newHint.textContent = tr('Sonst bleiben sie bei {name}. Daraus entstehen {groups} neue Gruppen; kleine Gruppen erscheinen unter „Seltene Personen“.', { name, groups: summary.new_groups });
-      okBtn.disabled = busy || !(targets.length > 0 || grouped);
+      if (newLabel) newLabel.textContent = tr('Unklare Treffer neu gruppieren');
+      if (newHint) {
+        const count = formatPhotoCount(summary.rest, tr, locale);
+        newHint.textContent = grouped
+          ? tr('{count} · {groups} neue Gruppen. Kleine Gruppen findest du unter „Seltene Personen“.', { count, groups: summary.new_groups })
+          : tr('Ohne Häkchen bei {name} belassen ({count}).', { name, count });
+      }
+      const moved = movedPhotos(summary, grouped);
+      okBtn.textContent = moved ? tr('{count} neu zuordnen', { count: formatPhotoCount(moved, tr, locale) }) : tr('Neu sortieren');
+      okBtn.disabled = busy || !moved;
     }
     if (newInput) newInput.onchange = render;
 
     async function loadPreview() {
       const request_ = ++preview;
       summary = null;
+      okBtn.textContent = tr('Neu sortieren');
       okBtn.disabled = true;
       if (error) error.hidden = true;
       if (newRow) newRow.hidden = true;
@@ -2686,8 +2752,12 @@ export function createPeopleController({
       }
     };
 
+    const body = dialog.querySelector('.ch-dialog-body');
+    const help = dialog.querySelector('.ch-resort-help');
+    if (help) help.open = false;
     dialog.showModal();
     cancelBtn?.focus();
+    if (body) body.scrollTop = 0;
     await loadPreview();
   }
 
