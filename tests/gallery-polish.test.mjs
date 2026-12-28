@@ -86,15 +86,22 @@ test('Short landscape navigation keeps settings feedback in view and People opti
  await assertReachable(page,'#ch-title');
  await page.locator('[data-view=people]').click();
  const menu=page.locator('#ch-people-options');
- await menu.locator('summary').click();
- await menu.locator('.ch-people-options-panel').waitFor();
- const trigger=await menu.locator('summary').boundingBox();
- const panel=await menu.locator('.ch-people-options-panel').boundingBox();
- assert.ok(Math.abs(panel.y-trigger.y-trigger.height-10)<=1);
- for(const id of ['ch-people-share-sorting','ch-people-help-toggle','ch-people-reset'])await assertReachable(page,'#'+id);
- await menu.locator('summary').press('Escape');
- assert.equal(await menu.evaluate(el=>el.open),false);
- assert(await menu.locator('summary').evaluate(el=>document.activeElement===el));
+ for(const height of [390,320]){
+  await page.setViewportSize({width:844,height});
+  await menu.locator('summary').click();
+  const panel=menu.locator('.ch-people-options-panel');
+  await panel.waitFor();
+  // Opening the menu scrolls it into view. Measure both edges in the same frame.
+  const gap=await panel.evaluate(async el=>{
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   return el.getBoundingClientRect().top-el.parentElement.querySelector('summary').getBoundingClientRect().bottom;
+  });
+  assert.ok(Math.abs(gap-10)<=1,'Menu spacing at '+height+'px height was '+gap+'px');
+  for(const id of ['ch-people-share-sorting','ch-people-help-toggle','ch-people-reset'])await assertReachable(page,'#'+id);
+  await menu.locator('summary').press('Escape');
+  assert.equal(await menu.evaluate(el=>el.open),false);
+  assert(await menu.locator('summary').evaluate(el=>document.activeElement===el));
+ }
  await menu.locator('summary').click();
  await page.locator('#ch-title').click();
  assert.equal(await menu.evaluate(el=>el.open),false);
