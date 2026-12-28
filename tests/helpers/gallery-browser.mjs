@@ -30,7 +30,7 @@ function renderShell() {
  return shell = result.stdout;
 }
 
-export async function galleryFixture(t,{total=9,width=1100,height=850,items=null,browserName=process.env.PLAYWRIGHT_BROWSER||'chromium',persistBlobs=false}={}) {
+export async function galleryFixture(t,{total=9,width=1100,height=850,items=null,otherGalleryName='Andere Galerie',browserName=process.env.PLAYWRIGHT_BROWSER||'chromium',persistBlobs=false}={}) {
  const engine = browserName === 'firefox' ? firefox : (browserName === 'webkit' ? webkit : chromium);
  if (!engine) { t.skip(`${browserName} unavailable; the required browser CI job installs it`); return; }
  const launchOptions = {headless:true};
@@ -60,7 +60,7 @@ export async function galleryFixture(t,{total=9,width=1100,height=850,items=null
  page.setDefaultTimeout(6000);
  const errors=[];page.on('pageerror',error=>errors.push(error.message));
  t.after(()=>{if(errors.length)throw Error(errors.join('\n'));});
- const settings={roots:['/Synthetic'],mode:'folder',grouping:'month',order:'desc',tile:180,timezone:'Europe/Vienna',offlineLimit:1000,appearance:'light',language:'de',activeGallery:'default',galleries:[{id:'default',name:'Synthetische Galerie',roots:['/Synthetic']},{id:'other',name:'Andere Galerie',roots:['/Other']}]};
+ const settings={roots:['/Synthetic'],mode:'folder',grouping:'month',order:'desc',tile:180,timezone:'Europe/Vienna',offlineLimit:1000,appearance:'light',language:'de',activeGallery:'default',galleries:[{id:'default',name:'Synthetische Galerie',roots:['/Synthetic']},{id:'other',name:otherGalleryName,roots:['/Other']}]};
  const state={settings,failSummary:false,failItems:false,failPreview:false,holdPreview:null,holdSummary:null,requests:[],items:items||Array.from({length:total},(_,i)=>({id:i+1,name:`Synthetic ${i+1}.png`,path:`/Synthetic/${i+1}.png`,etag:'synthetic',kind:'image',mtime:1,date:{date:'2026-10-20',sort:'2026-10-20',period:'2026-10-20',source:'filename',precision:'day'},metadata:{}}))};
  const context={base:'/apps/nextgallery',assets:'/apps/nextgallery/',cacheKey:'synthetic-tests',accountKey:'synthetic-account',version:'test',settings,language:'de',offline:false,aiUrl:'/apps/nextgallery/processing'};
  const css=readFileSync(ROOT+'/css/main.css','utf8');

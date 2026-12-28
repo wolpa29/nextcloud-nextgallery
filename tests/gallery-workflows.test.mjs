@@ -73,7 +73,9 @@ test('Search cancels obsolete queries and resolves incompatible image and speech
 });
 
 test('Portable export includes only the selected collection and runs independently of the online UI',async t=>{
- const f=await galleryFixture(t,{width:390,height:844});if(!f)return;
+ // The export includes translated help text. Use a unique marker for the other gallery.
+ const otherGalleryName='PRIVATE_GALLERY_7f31';
+ const f=await galleryFixture(t,{width:390,height:844,otherGalleryName});if(!f)return;
  const {page,state}=f;
  await page.locator('[data-view=offline]').click();
  const limit=page.locator('#ch-offline-limit');
@@ -91,7 +93,14 @@ test('Portable export includes only the selected collection and runs independent
  });
  const download=page.waitForEvent('download');await page.locator('#ch-export').click();
  const html=readFileSync(await (await download).path(),'utf8');
- for(const word of ['PRIVATE_ANALYSIS','PRIVATE_PERSON','PRIVATE_PROCESSING','Andere Galerie','/Other','synthetic-account','synthetic-tests']){
+ assert.equal(state.settings.galleries[1].name,otherGalleryName);
+ const collections=await page.evaluate(source=>{
+  const root=new DOMParser().parseFromString(source,'text/html').getElementById('nextgallery');
+  const ctx=JSON.parse(root.dataset.context);
+  return [ctx.settings.galleries,ctx.meta.settings.galleries];
+ },html);
+ for(const galleries of collections)assert.deepEqual(galleries,[state.settings.galleries[0]]);
+ for(const word of ['PRIVATE_ANALYSIS','PRIVATE_PERSON','PRIVATE_PROCESSING',otherGalleryName,'/Other','synthetic-account','synthetic-tests']){
   assert(!html.includes(word),word);
  }
  const link=page.locator('#ch-download-file');
