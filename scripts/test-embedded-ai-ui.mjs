@@ -56,14 +56,17 @@ try{
   }
   await frame.locator('#mai-user-edit-selection').click();
   await frame.locator('[data-user-view=selection]').waitFor();
-  await frame.locator('#mai-nav-toggle').click();await frame.locator('[data-nav-target=mai-library]').click();
+  check(await frame.locator('[data-nav-target]:visible').count()===4,'All personal tabs visible without opening another menu');
+  await frame.locator('[data-nav-target=mai-library]').click();
   await frame.locator('[data-user-view=library]').waitFor();
-  await frame.locator('#mai-nav-toggle').click();await frame.locator('[data-nav-target=mai-pipeline-status]').click();
+  await frame.locator('[data-nav-target=mai-pipeline-status]').click();
   await frame.locator('[data-user-view=overview]').waitFor();
   check(navigations===0&&popups===0,'AI subviews stay inside gallery');
   if(admin){await frame.getByRole('link',{name:'Administration',exact:true}).click();await frame.locator('#media-ai-admin').waitFor();}
   await page.screenshot({path:out+`/${admin?'admin':'user'}-mobile.png`});
-  await frame.getByRole('link',{name:'← Galerie',exact:true}).click();await page.locator('#ch-timeline-view').waitFor();
+  if(admin)await frame.getByRole('link',{name:'← Galerie',exact:true}).click();
+  else await page.locator('[data-view=timeline]').click();
+  await page.locator('#ch-timeline-view').waitFor();
   await page.locator('[data-view=map]').click();await page.locator('#ch-map-view').waitFor();
   await page.locator('[data-view=offline]').click();await page.locator('#ch-offline-view').waitFor();
   await page.locator('[data-view=settings]').click();await page.locator('#ch-settings-view').waitFor();

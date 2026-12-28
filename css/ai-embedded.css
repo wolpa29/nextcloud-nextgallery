@@ -37,3 +37,40 @@ body>header,body>#header,body>#skip-to-content,body>footer{display:none!importan
  .mai-shell[data-embedded="true"] #app-navigation.mai-navigation .mai-nav-links a{padding:8px;gap:6px}
  .mai-shell[data-embedded="true"] #app-navigation.mai-navigation:has([data-nav-target=mai-settings]) :is(.mai-nav-header,.mai-nav-links){display:none}
 }
+
+/* The four personal views stay one tap away inside the gallery. */
+.mai-shell[data-area=personal][data-embedded=true] #app-navigation.mai-navigation{
+ flex:0 0 auto;align-items:center;gap:8px;display:flex;flex-flow:row wrap;
+ padding:12px clamp(12px,3vw,36px);background:var(--ng-low);border-bottom:1px solid var(--ng-line)
+}
+.mai-shell[data-area=personal][data-embedded=true] #app-navigation .mai-nav-header,
+.mai-shell[data-area=personal][data-in-gallery=true] #app-navigation>a:first-of-type{display:none}
+.mai-shell[data-area=personal][data-embedded=true] #app-navigation.mai-navigation .mai-nav-links{
+ display:flex;align-items:stretch;gap:4px;order:0;padding:0;margin:0;min-width:0;flex-wrap:wrap
+}
+.mai-shell[data-area=personal][data-embedded=true] #app-navigation.mai-navigation .mai-nav-links a{
+ min-height:44px;border-radius:16px;gap:8px;padding:8px 14px;line-height:1.35;color:var(--ng-muted)
+}
+.mai-shell[data-area=personal][data-embedded=true] #app-navigation.mai-navigation .mai-nav-links a:is(:hover,.is-active){
+ background:var(--ng-selected);color:var(--ng-on-selected)
+}
+.mai-shell[data-area=personal][data-embedded=true] #app-navigation.mai-navigation .mai-admin-link{
+ order:2;margin-inline-start:auto;min-height:44px;display:flex;align-items:center;justify-content:center;gap:8px
+}
+@media(max-width:850px){
+ .mai-shell[data-area=personal][data-embedded=true] #app-navigation.mai-navigation{padding:6px;gap:4px}
+ .mai-shell[data-area=personal][data-embedded=true] #app-navigation.mai-navigation .mai-nav-links{
+  display:grid;flex:1 1 254px;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px
+ }
+ .mai-shell[data-area=personal][data-embedded=true] #app-navigation.mai-navigation .mai-nav-links a{
+  flex-direction:column;justify-content:center;text-align:center;gap:4px;font-size:clamp(11px,3vw,13px);
+  padding:6px 1px;min-height:54px;height:100%;letter-spacing:-.02em;overflow-wrap:anywhere;white-space:normal
+ }
+ .mai-shell[data-area=personal][data-embedded=true] #app-navigation .mai-nav-full{display:none}
+ .mai-shell[data-area=personal][data-embedded=true] #app-navigation .mai-nav-short{display:inline}
+ .mai-shell[data-area=personal][data-embedded=true] #app-navigation.mai-navigation .mai-admin-link{width:44px;height:44px;min-width:44px;padding:10px}
+ .mai-shell[data-area=personal][data-embedded=true] #app-navigation .mai-admin-link span{position:absolute;overflow:hidden;clip-path:inset(50%);white-space:nowrap;width:1px;height:1px}
+}
+@media(max-height:460px) and (min-width:480px){
+ .mai-shell[data-area=personal][data-embedded=true] #app-navigation.mai-navigation .mai-nav-links a{flex-direction:row;min-height:44px}
+}

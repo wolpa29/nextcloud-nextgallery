@@ -232,6 +232,35 @@ Object.assign(english,{
  "Standard":"Default",
  "Angepasst":"Custom"
 });
+Object.assign(english,{
+ "Details anzeigen": "Show details",
+ "Details ausblenden": "Hide details",
+ "verfügbar": "available",
+ "Verarbeitungen": "Processing",
+ "{count} Ordner": "{count} folders",
+ "Wähle zuerst einen Ordner aus.": "Select a folder to get started.",
+ "Ein Zurücksetzen gilt auch außerhalb deiner Ordnerauswahl. Deine Fotos und Videos bleiben erhalten.": "A reset also affects results outside your selected folders. Your photos and videos are kept.",
+ "Zum Ändern zuerst pausieren und die aktuelle Datei abwarten ({pipelines}).": "To make changes, pause these tasks and wait for the current file to finish ({pipelines}).",
+ "Wähle pro Ordner mindestens eine Verarbeitung. Unterordner und eingebundene Freigaben übernehmen sie, sofern du dort keine eigene Auswahl triffst.": "Choose at least one task per folder. Subfolders and mounted shares inherit your choices until you select their own tasks.",
+ "Mindestanzahl für die Übersicht": "Minimum for the overview",
+ "Anteil am Foto, standardmäßig 0,25 %": "Share of the photo, 0.25% by default",
+ "45 ist der Standard. 0 schaltet den Filter aus.": "The default is 45. Enter 0 to turn off this filter.",
+ "Bei weniger als 3 Fotos erscheint eine Person standardmäßig unter „Seltene Personen“.": "By default, people with fewer than 3 photos appear in “Rare people”.",
+ "Filter": "Filters",
+ "Aktive Filter: {count}": "Active filters: {count}",
+ "Nach Verarbeitung filtern": "Filter by task",
+ "Alle Verarbeitungen": "All tasks",
+ "Deine Fotos, Videos und Ordner bleiben erhalten. Wähle die Ergebnisse aus und bestätige das Zurücksetzen im nächsten Schritt.": "Your photos, videos and folders are kept. Select the results and confirm the reset in the next step.",
+ "KI-Daten der Datei": "AI data for this file",
+ "KI-Daten der Ordnerauswahl": "AI data for selected folders",
+ "KI-Daten verwalten": "Manage AI data",
+ "Ordnerdaten verwalten": "Manage folder data"
+});
+Object.assign(english,{
+ "Ordner":"Folders",
+ "{done} von {total} abgeschlossen":"{done} of {total} completed",
+ "Keine Verarbeitung ausgewählt":"No processing selected"
+});
 const initialLanguage=window.MediaAIi18n?.language;
 window.MediaAIi18n={
  keywords,

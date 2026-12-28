@@ -15,7 +15,33 @@ async function init(){
  const controlKinds=kind=>kind==='both'?['descriptions','ocr','embeddings']:kind==='all'?STAGES:[kind];
  const message=(text,error=false)=>{pollError=false;$('mai-message').textContent=tr(text);$('mai-message').classList.toggle('mai-error',error);};
  async function api(endpoint,body){const r=await fetch((window.NextGallerySession||window.OC).generateUrl('/apps/nextgallery/ai/account/'+endpoint),{method:body?'POST':'GET',credentials:'same-origin',cache:'no-store',headers:{requesttoken:(window.NextGallerySession||window.OC).requestToken,'Content-Type':'application/json','Accept':'application/json'},body:body?JSON.stringify(body):undefined});let result;try{result=await r.json();}catch{throw Error(tr('Anfrage fehlgeschlagen (HTTP {code}).',{code:r.status}));}if(!r.ok)throw Error(tr(result.error||'Anfrage fehlgeschlagen.'));return result;}
- function confirm(title,text,label,destructive=false){const dialog=$('mai-user-confirm');$('mai-user-confirm-title').textContent=tr(title);$('mai-user-confirm-text').textContent=tr(text);const ok=$('mai-user-confirm-ok');ok.textContent=tr(label);ok.classList.toggle('mai-model-remove',destructive);return new Promise(resolve=>{const done=value=>{dialog.close();resolve(value);};ok.onclick=()=>done(true);$('mai-user-confirm-cancel').onclick=()=>done(false);dialog.oncancel=e=>{e.preventDefault();done(false);};dialog.showModal();$('mai-user-confirm-cancel').focus();});}
+ function confirm(title,text,label,destructive=false){
+  const dialog=$('mai-user-confirm'),ok=$('mai-user-confirm-ok'),cancel=$('mai-user-confirm-cancel');
+  $('mai-user-confirm-title').textContent=tr(title);
+  $('mai-user-confirm-text').textContent=tr(text);
+  ok.textContent=tr(label);ok.classList.toggle('mai-model-remove',destructive);
+  return new Promise(resolve=>{
+   const done=value=>{dialog.close();resolve(value);};
+   ok.onclick=()=>done(true);cancel.onclick=()=>done(false);
+   dialog.oncancel=e=>{e.preventDefault();done(false);};
+   dialog.showModal();
+   const body=dialog.querySelector('.mai-dialog-body');
+   if(body)body.scrollTop=0;
+   cancel.focus();
+  });
+ }
+ // Expansion is local UI state. Polling updates content without moving focus
+ // or replacing the buttons and open detail panels.
+ for(const toggle of root.querySelectorAll('[data-task-details]')){
+  toggle.onclick=()=>{
+   const details=$(toggle.getAttribute('aria-controls'));
+   const opening=details.hidden;
+   details.hidden=!opening;
+   toggle.setAttribute('aria-expanded',String(opening));
+   toggle.title=tr(opening?'Details ausblenden':'Details anzeigen');
+   toggle.closest('.mai-processing-card').classList.toggle('mai-open',opening);
+  };
+ }
  const names={paused:'Pausiert',idle:'Bereit',running:'Verarbeitung läuft',finished:'Abgeschlossen',error:'Fehler',deferred:'Wartet auf den Dienst',stopped:'Worker offline'};
  function duration(seconds){const value=Math.max(0,Math.round(Number(seconds)||0));return [Math.floor(value/3600)?Math.floor(value/3600)+' h':'',Math.floor(value%3600/60)?Math.floor(value%3600/60)+' min':'',value%60+' s'].filter(Boolean).join(' ');}
  const lane=kind=>status.pipelines?.[kind]||{...status,stats:status[kind==='descriptions'?'analysis_stats':'embedding_stats']||{}};
@@ -59,8 +85,41 @@ async function init(){
    const phase=!enabled?'disabled':!value.online?'offline':reset?'reset':pausing?'pausing':running?'running':waiting?'queued':rebuild?'rebuild':!started&&(pendingNum>0||doneNum===0)?'new':pendingNum>0?(value.state==='finished'?'new_files':value.state==='error'?'error':'paused'):errorNum>0?'done_errors':'finished';
    const cardState={pausing:'paused',rebuild:'paused',new:'idle',new_files:'idle',done_errors:'partial'}[phase]||phase;
    const cardStateLabel=tr(PHASE_LABELS[phase]);
-   if(card)card.dataset.cardState=cardState;if(heading){heading.dataset.state=cardState;heading.dataset.stateLabel=cardStateLabel;}
-   progressNode.textContent=enabled?tr('{done} erledigt · {pending} offen · {error} Fehler',{done:number(stats.done),pending:number(stats.pending),error:number(stats.error)}):tr('Vom Administrator noch nicht eingerichtet.');
+   if(card){
+    card.dataset.cardState=cardState;
+    const label=card.querySelector('[data-task-state]');
+    if(label&&label.textContent!==cardStateLabel)label.textContent=cardStateLabel;
+   }
+   if(heading){heading.dataset.state=cardState;heading.dataset.stateLabel=cardStateLabel;}
+   const text=enabled?tr('{done} erledigt · {pending} offen',{done:number(doneNum),pending:number(pendingNum)}):tr('Vom Administrator noch nicht eingerichtet.');
+   // Keep the error action stable while the user is interacting with it.
+   let progressText=progressNode.querySelector('span');
+   if(!progressText){progressText=node('span');progressNode.replaceChildren(progressText);}
+   // The inventory and stored results can differ, e.g. after changing
+   // folders. Show both then, otherwise put the common count on one line.
+   const stock=card.querySelector('.mai-stock'),count=card.querySelector('.mai-data-count');
+   if(stock&&count){
+    const same=enabled&&count.textContent===number(doneNum);
+    stock.hidden=same;
+    if(same){
+     if(!progressText.contains(count))progressText.replaceChildren(count,document.createTextNode(''));
+     progressText.lastChild.nodeValue=text.slice(count.textContent.length);
+    }else{
+     if(!stock.contains(count))stock.prepend(count);
+     if(progressText.textContent!==text)progressText.textContent=text;
+    }
+   }else progressText.textContent=text;
+   let errorsButton=progressNode.querySelector('button');
+   if(enabled&&errorNum){
+    if(!errorsButton){
+     errorsButton=node('button');errorsButton.type='button';
+     errorsButton.className='mai-text-button mai-error';
+     errorsButton.onclick=()=>showErrors(kind);
+     progressNode.append(errorsButton);
+    }
+    const label=tr(errorNum===1?'1 Fehler':'{count} Fehler',{count:number(errorNum)});
+    if(errorsButton.textContent!==label)errorsButton.textContent=label;
+   }else errorsButton?.remove();
    const controls=startBtn.closest('.mai-pipeline-controls'),focusedControl=document.activeElement,controlFocused=controls?.contains(focusedControl);
    const canPause=running||(waiting&&!rebuild),canResume=['paused','error'].includes(phase),canRetry=!waiting&&!running&&errorNum>0&&phase!=='new';
    // A retry run also processes pending files, so pending and failed files share one button.
@@ -81,10 +140,18 @@ async function init(){
    const deleteButton=root.querySelector('[data-delete="'+kind+'"]');
    if(deleteButton)deleteButton.disabled=laneBusy||!value.online||running||waiting||reset||!resetCount(kind);
    renderCurrent(value,prefix,reset,waiting,cardStateLabel);
-   const errors=errorNum;if(enabled&&errors){progressNode.textContent=tr('{done} erledigt · {pending} offen',{done:number(stats.done),pending:number(stats.pending)})+' · ';const button=node('button',tr(errors===1?'1 Fehler':'{count} Fehler',{count:number(errors)}));button.type='button';button.className='mai-text-button mai-error';button.onclick=()=>showErrors(kind);progressNode.append(button);}
+
    const last=value.last_run;$('mai-'+prefix+'last').textContent=last?(Number(last.processed)===1?tr('Letzter Lauf: 1 Datei · {duration}',{duration:duration(last.seconds)}):tr('Letzter Lauf: {files} Dateien · {duration}',{files:number(last.processed),duration:duration(last.seconds)})):doneNum>0?tr('Vorhandene Ergebnisse werden mitgezählt.'):running||waiting||!enabled?'':tr('Noch kein Lauf gestartet.');
    $('mai-'+prefix+'queue-hint').textContent=value.admin_paused?tr(kind==='embeddings'?'Embedding-Läufe wurden vom Administrator pausiert.':kind==='ocr'?'OCR-Läufe wurden vom Administrator pausiert.':kind==='faces'?'Personenerkennungs-Läufe wurden vom Administrator pausiert.':kind==='audio'?'Videoton-Läufe wurden vom Administrator pausiert.':'Beschreibungs-Läufe wurden vom Administrator pausiert.'):waiting&&value.worker_busy?tr('Ein anderer Lauf ist aktiv. Dein Lauf startet anschließend.'):pausing?tr(kind==='audio'?'Pause angefordert: Die aktuelle Transkription wird beendet.':'Pause angefordert: Die aktuelle Datei wird abgeschlossen.'):running?tr(kind==='audio'?'Pausieren beendet die aktuelle Transkription.':'Pausieren greift nach der aktuellen Datei.'):value.control?.pause_reason==='Löschen abgebrochen. Bitte die Ordnerauswahl prüfen.'?tr(value.control.pause_reason):value.control?.pause_reason||value.state==='error'?tr('Der letzte Lauf wurde mit Fehlern beendet oder pausiert. Prüfe die Fehlermeldungen unter „Dateien“ oder „Aktivitäten“.'):value.last_run?.embedding?.state==='preparing'?tr('Die Bildsuche ist noch nicht eingerichtet. Bitte den Administrator kontaktieren.') :'';
    const hint=$('mai-'+prefix+'queue-hint');
+   const surface=hint.closest('.mai-run-surface');
+   if(surface){
+    // Routine pause guidance belongs with the explanation, warnings stay in view.
+    const guidance=card.querySelector('.mai-task-detail');
+    const routine=running&&!pausing&&!value.admin_paused;
+    if(guidance&&routine&&hint.parentElement!==guidance)guidance.append(hint);
+    else if(!routine&&hint.parentElement!==surface)surface.append(hint);
+   }
    if(enabled&&!hint.textContent&&!waiting&&!reset&&config.folder_stages&&!config.folders.some(folder=>hasStage(config,folder,kind))){
     hint.textContent=tr('Noch kein Ordner für diese Verarbeitung ausgewählt.')+' ';
     const choose=node('button',tr('Ordner auswählen'));choose.type='button';choose.className='mai-text-button';
@@ -92,7 +159,26 @@ async function init(){
    }
   }
   $('mai-user-rebuild').hidden=!status.embedding_rebuild?.required;
-  renderSelection();$('mai-selection').textContent=tr('Auswahl: {folders}',{folders:config.folders.map(path=>path==='/'?tr('Alle meine Dateien'):path).join(', ')})+(config.schedule.enabled?' · '+tr('Täglich um {time}',{time:config.schedule.time})+' ('+config.schedule.timezone+')':'');
+  renderSelection();
+  const folders=config.folders.map(folder=>folder==='/'?tr('Alle meine Dateien'):folder);
+  const title=$('mai-selection-title');
+  if(title)title.textContent=folders.length===1?folders[0]:folders.length?tr('{count} Ordner',{count:number(folders.length)}):tr('Ordner und Zeitplan');
+  $('mai-selection').textContent=!folders.length?tr('Wähle zuerst einen Ordner aus.'):config.schedule.enabled?
+   tr('Täglich um {time}',{time:config.schedule.time})+' · '+config.schedule.timezone:tr('Manueller Start');
+  $('mai-user-edit-selection').textContent=tr(folders.length?'Bearbeiten':'Ordner auswählen');
+  $('mai-user-edit-selection').title=tr('Ordner und Zeitplan');
+  if(title)title.title=folders.join(', ');
+ }
+ const filters=$('mai-user-filters'),filterToggle=$('mai-user-toggle-filters');
+ if(filters&&filterToggle){
+  const narrow=window.matchMedia('(max-width: 760px)');
+  const toggleFilters=visible=>{
+   filterToggle.setAttribute('aria-expanded',String(visible));
+   filters.hidden=!visible;
+  };
+  toggleFilters(!narrow.matches);
+  narrow.addEventListener('change',()=>toggleFilters(!narrow.matches));
+  filterToggle.onclick=()=>toggleFilters(filters.hidden);
  }
  function clearFileSearch(){
   clearTimeout(searchTimer);
@@ -109,7 +195,9 @@ async function init(){
   const current=value.current,files=current.files?.length?current.files:[current];
   if(current.stage==='preparing')target.append(node('span',tr('Dateiliste wird vorbereitet …')));
   else{if(files.length>1)target.append(node('strong',tr('Batch · {count} Dateien',{count:number(files.length)})));
-  for(const file of files)target.append(node('span',file.path||''));}
+  for(const file of files){
+   const line=node('span',file.path||'');line.title=file.path||'';line.className='mai-current-path';target.append(line);
+  }}
   const started=current.started_at??value.stage_started_at;
   if(Number.isFinite(Number(started))&&Number(started)>0){const elapsed=node('small');elapsed.dataset.startedAt=started;elapsed.className='mai-current-elapsed';target.append(elapsed);}
   updateElapsed();
@@ -177,7 +265,7 @@ async function init(){
     row.append(node('span',label));
     if(key==='folders'){
      row.append(stageChoices(path));
-     const manage=node('button',tr('KI-Ergebnisse verwalten …'));
+     const manage=node('button',tr('KI-Daten verwalten'));
      manage.type='button';manage.className='mai-folder-delete-btn';
      manage.onclick=()=>openScopeDelete({folder:path,label});
      actions.append(manage);
@@ -210,6 +298,7 @@ async function init(){
   if(!selectionDraft||!status)return;
   const saved=JSON.parse(selectionSaved);
   const active={descriptions:config.analysis_enabled,ocr:config.ocr_enabled,embeddings:config.embedding_enabled,faces:config.faces_enabled,audio:config.audio_enabled??config.audio?.enabled};
+  const busyKinds=new Set();
   for(const box of $('mai-user-included').querySelectorAll('.mai-folder-stages')){
    const inputs=[...box.querySelectorAll('input[data-stage]')],checked=inputs.filter(i=>i.checked);
    for(const input of inputs){
@@ -217,11 +306,16 @@ async function init(){
     const busy=laneBusy(stage)&&saved.folders.includes(input.dataset.path);
     // Keep an opt-out possible when the admin switched off a saved stage.
     input.disabled=busy||last||(off&&!input.checked&&!saved.folder_stages[input.dataset.path]?.includes(stage));
+    if(busy)busyKinds.add(tr(STAGE_TITLES[stage]));
     label.classList.toggle('mai-stage-busy',busy);
     label.classList.toggle('mai-stage-off',off);
     input.title=label.title=busy?tr('{stage} läuft gerade oder ist eingeplant. Zum Ändern zuerst pausieren und das Ende der aktuellen Datei abwarten.',{stage:tr(STAGE_TITLES[stage])}):off?tr('Vom Administrator deaktiviert'):last?tr('Wähle mindestens eine Verarbeitung pro Ordner.'):'';
    }
   }
+  const note=$('mai-user-stage-note');
+  note.hidden=!busyKinds.size;
+  const message=busyKinds.size?tr('Zum Ändern zuerst pausieren und die aktuelle Datei abwarten ({pipelines}).',{pipelines:[...busyKinds].join(', ')}):'';
+  if(note.textContent!==message)note.textContent=message;
  }
  function renderSelection(){
   if(!selectionDraft)return;
@@ -291,6 +385,7 @@ async function init(){
   dialog.showModal();
   heading.focus({preventScroll:true});
   dialog.scrollTop=0;
+  const body=dialog.querySelector('.mai-dialog-body');if(body)body.scrollTop=0;
  }
  root.querySelectorAll('[data-pick-folder]').forEach(button=>button.onclick=()=>{
   pickerKind=button.dataset.pickFolder;
@@ -335,7 +430,7 @@ async function init(){
  function openScopeDelete({folder='',file_id=0,label='',counts=null}){
   const dialog=$('mai-user-scope-delete');if(!dialog)return;
   $('mai-user-scope-filter-warning').hidden=!(folder&&view==='library'&&hasFileFilter());
-  $('mai-user-scope-delete-title').textContent=tr(file_id>0?'Gespeicherte KI-Ergebnisse für Datei verwalten':'Gespeicherte KI-Ergebnisse für Ordner verwalten');
+  $('mai-user-scope-delete-title').textContent=tr(file_id>0?'KI-Daten der Datei':'KI-Daten der Ordnerauswahl');
   $('mai-user-scope-delete-target').textContent=label;
   const box=$('mai-user-scope-delete-options');box.replaceChildren();
   const specs=[
@@ -349,7 +444,7 @@ async function init(){
   for(const [kind,title,sub] of specs){
    const cnt=counts?(kind==='all'?(counts.descriptions+counts.ocr+counts.embeddings+counts.faces+(counts.audio||0)):counts[kind]??0):null;
    const btn=node('button');btn.type='button';btn.className='mai-scope-option'+(kind==='all'?' mai-scope-option-all':'');
-   const left=node('div');left.append(node('strong',tr(title)),node('span',tr(sub)));
+   const left=node('div');left.append(node('strong',tr(title)));btn.title=tr(sub);
    btn.append(left);
    if(cnt!==null){const badge=node('em',kind==='all'?tr('Alle Kategorien'):tr('{count} mit KI-Daten',{count:number(cnt)}));btn.append(badge);btn.disabled=cnt===0;}
    btn.onclick=async()=>{dialog.close();await deleteScoped({kind,folder,file_id,label,count:kind==='all'?null:cnt});};
@@ -358,7 +453,7 @@ async function init(){
   $('mai-user-scope-delete-cancel').onclick=()=>dialog.close();
   openInfoDialog(dialog);
  }
- function show(){scrollPane.scrollTop=0;const hash=location.hash.slice(1).split('?')[0];view=['selection','mai-pipeline-settings'].includes(hash)?'selection':['library','mai-library'].includes(hash)?'library':['activity','mai-pipeline-logs'].includes(hash)?'activity':'overview';root.querySelectorAll('[data-user-view]').forEach(section=>section.hidden=section.dataset.userView!==view);const ids={selection:'mai-pipeline-settings',overview:'mai-pipeline-status',library:'mai-library',activity:'mai-pipeline-logs'};$('app-navigation').querySelectorAll('[data-nav-target]').forEach(link=>{link.classList.toggle('is-active',link.dataset.navTarget===ids[view]);if(link.dataset.navTarget===ids[view])link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');});$('mai-page-title').textContent=tr({selection:'Ordner und Zeitplan',overview:'Meine Verarbeitung',library:'Meine Dateien',activity:'Meine Läufe'}[view]);if($('mai-page-subtitle'))$('mai-page-subtitle').textContent=tr({overview:'Beschreibungen, Texterkennung, Bildsuche, Personen und Videoton für deine Dateien.',library:'Durchsuche deine ausgewählten Ordner, filtere nach Status und prüfe gespeicherte KI-Daten je Datei.',selection:'Lege fest, welche Ordner verarbeitet werden und wann automatische Läufe starten.',activity:'Protokoll deiner abgeschlossenen Läufe, verarbeiteten Dateien und Fehlermeldungen.'}[view]);$('app-navigation').dataset.collapsed='true';$('mai-nav-toggle').setAttribute('aria-expanded','false');if(view==='library')loadFiles(false);if(view==='activity')loadLogs(false);if(view==='overview')loadInventory(true);}
+ function show(){scrollPane.scrollTop=0;const hash=location.hash.slice(1).split('?')[0];view=['selection','mai-pipeline-settings'].includes(hash)?'selection':['library','mai-library'].includes(hash)?'library':['activity','mai-pipeline-logs'].includes(hash)?'activity':'overview';root.querySelectorAll('[data-user-view]').forEach(section=>section.hidden=section.dataset.userView!==view);const ids={selection:'mai-pipeline-settings',overview:'mai-pipeline-status',library:'mai-library',activity:'mai-pipeline-logs'};$('app-navigation').querySelectorAll('[data-nav-target]').forEach(link=>{link.classList.toggle('is-active',link.dataset.navTarget===ids[view]);if(link.dataset.navTarget===ids[view])link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');});$('mai-page-title').textContent=tr({selection:'Ordner und Zeitplan',overview:'Meine Verarbeitung',library:'Meine Dateien',activity:'Aktivitäten'}[view]);if($('mai-page-subtitle'))$('mai-page-subtitle').textContent=tr({overview:'',library:'',selection:'',activity:''}[view]);$('app-navigation').dataset.collapsed='true';$('mai-nav-toggle').setAttribute('aria-expanded','false');if(view==='library')loadFiles(false);if(view==='activity')loadLogs(false);if(view==='overview')loadInventory(true);}
  $('mai-nav-toggle').onclick=()=>{const open=$('app-navigation').dataset.collapsed==='true';$('app-navigation').dataset.collapsed=String(!open);$('mai-nav-toggle').setAttribute('aria-expanded',String(open));};window.addEventListener('hashchange',show);
  function folder(next){path=next;offset=0;loadFiles(false);}
  function appendProcessingError(row,stage,error){
@@ -369,15 +464,69 @@ async function init(){
   row.append(box);
  }
  function storedCounts(c){return {descriptions:c.stored_descriptions??(c.done+c.changed),ocr:c.stored_ocr??c.ocr_done,embeddings:c.stored_embeddings??c.embedded,faces:c.stored_faces??(c.faces_done||0),audio:c.stored_audio??(c.audio_done||0)};}
+ function processingBadges(file){
+  const video=file.mime.startsWith('video/');
+  const stages=[
+   [file.has_description?'Beschreibung vorhanden':file.status==='not_applicable'?'Beschreibung für diesen Ordner abgewählt':file.status==='error'?'Beschreibung fehlgeschlagen':'Ohne Beschreibung',file.has_description?'done':file.status==='not_applicable'?'off':file.status==='error'?'error':'pending'],
+   [file.has_ocr?'Texterkennung abgeschlossen':file.ocr_status==='not_applicable'?(video?'Texterkennung für Videos nicht vorgesehen':'Texterkennung für diesen Ordner abgewählt'):file.ocr_status==='error'?'Texterkennung fehlgeschlagen':'Texterkennung offen',file.has_ocr?'done':file.ocr_status==='not_applicable'?'off':file.ocr_status==='error'?'error':'pending'],
+   [file.has_embedding?'Bildvektoren vorhanden':file.embedding_status==='not_applicable'?'Bildsuche für diesen Ordner abgewählt':file.embedding_status==='error'?'Bildvektoren fehlgeschlagen':'Ohne Bildvektoren',file.has_embedding?'done':file.embedding_status==='not_applicable'?'off':file.embedding_status==='error'?'error':'pending'],
+   [(file.has_faces||file.faces_status==='done')?'Personenerkennung abgeschlossen':file.faces_status==='not_applicable'?'Personenerkennung für diesen Ordner abgewählt':file.faces_status==='error'?'Personenerkennung fehlgeschlagen':'Ohne Personenerkennung',(file.has_faces||file.faces_status==='done')?'done':file.faces_status==='not_applicable'?'off':file.faces_status==='error'?'error':'pending'],
+   [file.has_audio?'Transkript vorhanden':file.audio_status==='not_applicable'?(video?'Videoton für diesen Ordner abgewählt':'Videoton nur für Videos vorgesehen'):file.audio_status==='error'?'Transkription fehlgeschlagen':'Ohne Transkript',file.has_audio?'done':file.audio_status==='not_applicable'?'off':file.audio_status==='error'?'error':'pending']
+  ];
+  const status=node('div');
+  status.className='mai-status-list';
+  for(const [label,state] of stages){
+   const badge=node('span',tr(label));
+   badge.dataset.badgeState=state;
+   status.append(badge);
+  }
+  // Errors stay visible without an extra tap. For routine files the full
+  // breakdown is available on demand, even while the list is being polled.
+  if(stages.some(([,state])=>state==='error')){
+   status.classList.add('mai-user-badges');
+   return status;
+  }
+  const done=stages.filter(([,state])=>state==='done').length;
+  const total=stages.filter(([,state])=>state!=='off').length;
+  const label=total?tr('{done} von {total} abgeschlossen',{done,total}):tr('Keine Verarbeitung ausgewählt');
+  const details=node('details');
+  details.className='mai-user-badges';
+  details.append(node('summary',label),status);
+  return details;
+ }
+ function fileRow(file){
+  const row=node('div'),name=node('a',file.name);
+  row.className='mai-user-file';
+  name.href=(window.NextGallerySession||window.OC).generateUrl('/f/'+file.file_id);
+  row.append(name,processingBadges(file));
+  if(file.has_metadata||file.has_embedding||file.has_faces||file.faces_status==='done'||file.has_audio||file.audio_status==='done'){
+   const open=node('button',tr('KI-Daten ansehen'));
+   open.type='button';
+   open.onclick=()=>showResult(file);
+   row.append(open);
+  }
+  for(const [stage,error] of [
+   ['Beschreibungen',file.error],['Texterkennung',file.ocr_error],['Bildvektoren',file.embedding_error],
+   ['Personenerkennung',file.faces_error],['Videoton',file.audio_error]
+  ])appendProcessingError(row,stage,error);
+  return row;
+ }
  async function loadFiles(more=false){if(libraryBusy){if(!more){generation++;libraryAgain=true;}return;}libraryBusy=true;const current=++generation;if(!more)offset=0;try{const query=new URLSearchParams({path,offset,filter:$('mai-user-filter').value,query:$('mai-user-search').value,embedding_filter:$('mai-user-embedding-filter').value,ocr_filter:$('mai-user-ocr-filter').value,faces_filter:$('mai-user-faces-filter')?.value||'all',audio_filter:$('mai-user-audio-filter')?.value||'all'});const result=await api('library?'+query);if(current!==generation)return;libraryExpanded=more;renderLibrarySummary(result);const list=$('mai-user-file-list');if(!more)list.replaceChildren();const crumbs=$('mai-user-breadcrumbs');crumbs.replaceChildren();crumbs.hidden=true;
-   if(!more)for(const child of result.folders){const wrap=node('div'),row=node('button'),sc=storedCounts(child.counts),hasAny=(sc.descriptions+sc.ocr+sc.embeddings+sc.faces+sc.audio)>0;wrap.className='mai-user-folder-row';row.append(node('strong',child.name),node('span',tr('Medien: {total} · beschrieben: {descriptions} · OCR: {ocr} · Bildvektoren: {embeddings} · Personen: {faces} · Audio: {audio}',{total:number(child.counts.total),descriptions:number(sc.descriptions),ocr:number(sc.ocr),embeddings:number(sc.embeddings),faces:number(sc.faces),audio:number(sc.audio)})));row.type='button';row.className='mai-user-folder';row.onclick=()=>folder(child.path);const delBtn=node('button',tr('KI-Ergebnisse verwalten …'));delBtn.type='button';delBtn.className='mai-folder-delete-btn';delBtn.disabled=!hasAny;delBtn.onclick=()=>openScopeDelete({folder:child.path,label:'/'+child.path.replace(/^\/+/,''),counts:sc});wrap.append(row,delBtn);list.append(wrap);}
-   for(const file of result.files){const row=node('div');row.className='mai-user-file';const name=node('a',file.name);name.href=(window.NextGallerySession||window.OC).generateUrl('/f/'+file.file_id);const badges=node('div');badges.className='mai-user-badges';const video=file.mime.startsWith('video/');for(const [label,bState] of [[file.has_description?'Beschreibung vorhanden':file.status==='not_applicable'?'Beschreibung für diesen Ordner abgewählt':file.status==='error'?'Beschreibung fehlgeschlagen':'Ohne Beschreibung',file.has_description?'done':file.status==='not_applicable'?'off':file.status==='error'?'error':'pending'],[file.has_ocr?'Texterkennung abgeschlossen':file.ocr_status==='not_applicable'?(video?'Texterkennung für Videos nicht vorgesehen':'Texterkennung für diesen Ordner abgewählt'):file.ocr_status==='error'?'Texterkennung fehlgeschlagen':'Texterkennung offen',file.has_ocr?'done':file.ocr_status==='not_applicable'?'off':file.ocr_status==='error'?'error':'pending'],[file.has_embedding?'Bildvektoren vorhanden':file.embedding_status==='not_applicable'?'Bildsuche für diesen Ordner abgewählt':file.embedding_status==='error'?'Bildvektoren fehlgeschlagen':'Ohne Bildvektoren',file.has_embedding?'done':file.embedding_status==='not_applicable'?'off':file.embedding_status==='error'?'error':'pending'],[(file.has_faces||file.faces_status==='done')?'Personenerkennung abgeschlossen':file.faces_status==='not_applicable'?'Personenerkennung für diesen Ordner abgewählt':file.faces_status==='error'?'Personenerkennung fehlgeschlagen':'Ohne Personenerkennung',(file.has_faces||file.faces_status==='done')?'done':file.faces_status==='not_applicable'?'off':file.faces_status==='error'?'error':'pending'],[file.has_audio?'Transkript vorhanden':file.audio_status==='not_applicable'?(video?'Videoton für diesen Ordner abgewählt':'Videoton nur für Videos vorgesehen'):file.audio_status==='error'?'Transkription fehlgeschlagen':'Ohne Transkript',file.has_audio?'done':file.audio_status==='not_applicable'?'off':file.audio_status==='error'?'error':'pending']]){const b=node('span',tr(label));b.dataset.badgeState=bState;badges.append(b);}row.append(name,badges);if(file.has_metadata||file.has_embedding||file.has_faces||file.faces_status==='done'||file.has_audio||file.audio_status==='done'){const open=node('button',tr('KI-Daten ansehen'));open.type='button';open.onclick=()=>showResult(file);row.append(open);}for(const [stage,error] of [['Beschreibungen',file.error],['Texterkennung',file.ocr_error],['Bildvektoren',file.embedding_error],['Personenerkennung',file.faces_error],['Videoton',file.audio_error]])appendProcessingError(row,stage,error);list.append(row);}if(!result.files.length&&!result.folders.length&&!more)list.append(node('p',tr('Keine Dateien in dieser Auswahl.')));nextOffset=result.next_offset;offset=nextOffset||0;$('mai-user-files-more').hidden=nextOffset===null;$('mai-user-file-count').textContent=result.matched||!result.folders.length?tr('Dateien: {count}',{count:number(result.matched)}):'';
+   if(!more)for(const child of result.folders){const wrap=node('div'),row=node('button'),sc=storedCounts(child.counts),hasAny=(sc.descriptions+sc.ocr+sc.embeddings+sc.faces+sc.audio)>0;wrap.className='mai-user-folder-row';row.append(node('strong',child.name),node('span',tr('Medien: {total} · beschrieben: {descriptions} · OCR: {ocr} · Bildvektoren: {embeddings} · Personen: {faces} · Audio: {audio}',{total:number(child.counts.total),descriptions:number(sc.descriptions),ocr:number(sc.ocr),embeddings:number(sc.embeddings),faces:number(sc.faces),audio:number(sc.audio)})));row.type='button';row.className='mai-user-folder';row.onclick=()=>folder(child.path);const delBtn=node('button',tr('KI-Daten verwalten'));delBtn.type='button';delBtn.className='mai-folder-delete-btn';delBtn.disabled=!hasAny;delBtn.onclick=()=>openScopeDelete({folder:child.path,label:'/'+child.path.replace(/^\/+/,''),counts:sc});wrap.append(row,delBtn);list.append(wrap);}
+   for(const file of result.files)list.append(fileRow(file));
+   if(!result.files.length&&!result.folders.length&&!more)list.append(node('p',tr('Keine Dateien in dieser Auswahl.')));nextOffset=result.next_offset;offset=nextOffset||0;$('mai-user-files-more').hidden=nextOffset===null;$('mai-user-file-count').textContent=result.matched||!result.folders.length?tr('Dateien: {count}',{count:number(result.matched)}):'';
   }catch(e){message(e.message,true);}finally{libraryBusy=false;if(libraryAgain){libraryAgain=false;loadFiles(false);}}}
  function hasFileFilter(){
   return Boolean($('mai-user-search').value)||[...root.querySelectorAll('.mai-library-toolbar select')].some(select=>select.value!=='all');
  }
  function renderLibrarySummary(result){const box=$('mai-user-library-summary'),counts=result.folder.counts,sc=storedCounts(counts),hasAny=(sc.descriptions+sc.ocr+sc.embeddings+sc.faces+sc.audio)>0,targetFolder=path||'*',targetLabel=path?'/'+path:tr('Alle ausgewählten Dateien');
   for(const [selId,labels,vals] of [['mai-user-filter',['Alle Dateien','Mit Beschreibung','Noch offen','Fehler'],[counts.total,counts.done+counts.changed,counts.pending+counts.publishing,counts.error]],['mai-user-ocr-filter',['Alle Dateien','Texterkennung abgeschlossen','Noch offen','Fehler'],[counts.total,counts.ocr_done,counts.ocr_pending,counts.ocr_error]],['mai-user-embedding-filter',['Alle Dateien','Mit Bildvektoren','Noch offen','Fehler'],[counts.total,counts.embedded,counts.embedding_pending,counts.embedding_error]],['mai-user-faces-filter',['Alle Dateien','Personenerkennung abgeschlossen','Noch offen','Fehler'],[counts.total,counts.faces_done??0,counts.faces_pending??0,counts.faces_error??0]],['mai-user-audio-filter',['Alle Dateien','Transkription abgeschlossen','Noch offen','Fehler'],[counts.total,counts.audio_done??0,counts.audio_pending??0,counts.audio_error??0]]]){const sel=$(selId);if(!sel)continue;Array.from(sel.options).forEach((opt,idx)=>{if(idx===0)opt.textContent=tr(labels[0]);else opt.textContent=tr(labels[idx])+' ('+number(vals[idx])+')';});}
+  if(filterToggle){
+   const active=[...filters.querySelectorAll('select')].filter(s=>s.value!=='all').length;
+   const badge=filterToggle.querySelector('strong');
+   badge.hidden=!active;badge.textContent=number(active);
+   filterToggle.setAttribute('aria-label',active?tr('Aktive Filter: {count}',{count:number(active)}):tr('Filter'));
+  }
   box.replaceChildren();const head=node('div');head.className='mai-library-summary-head';const left=node('div');left.className='mai-library-context-left';
   if(path){const trail=node('div');trail.className='mai-library-trail';const top=node('button',tr('Alle ausgewählten Dateien'));top.type='button';top.onclick=()=>folder('');trail.append(top);const parts=path.split('/').filter(Boolean);parts.forEach((seg,idx)=>{const sep=node('span','›');sep.className='mai-crumb-sep';trail.append(sep);const target=parts.slice(0,idx+1).join('/');if(idx<parts.length-1){const segBtn=node('button',seg);segBtn.type='button';segBtn.onclick=()=>folder(target);trail.append(segBtn);}else{const cur=node('span',seg);cur.className='mai-crumb-current';trail.append(cur);}});left.append(trail);}
   left.append(node('p',tr(path?(Number(counts.total)===1?'1 Medium':'{count} Medien'):'Medien in dieser Ordnerauswahl: {count}',{count:number(counts.total)})));
@@ -386,7 +535,7 @@ async function init(){
   const actions=node('div');actions.className='mai-library-context-actions';
   if(hasFileFilter()){const resetBtn=node('button',tr('Filter zurücksetzen'));resetBtn.type='button';resetBtn.className='mai-filter-reset-btn';resetBtn.onclick=()=>{clearFileSearch();$('mai-user-filter').value='all';$('mai-user-ocr-filter').value='all';$('mai-user-embedding-filter').value='all';if($('mai-user-faces-filter'))$('mai-user-faces-filter').value='all';if($('mai-user-audio-filter'))$('mai-user-audio-filter').value='all';loadFiles(false);};actions.append(resetBtn);}
   if(path){const back=node('button',tr('Übergeordneter Ordner'));back.type='button';back.className='mai-crumb-up';back.onclick=()=>folder(path.includes('/')?path.slice(0,path.lastIndexOf('/')):'');actions.append(back);}
-  if(hasAny){const delAll=node('button',tr(path?'KI-Ergebnisse in diesem Ordner verwalten …':'KI-Ergebnisse dieser Auswahl verwalten …'));delAll.type='button';delAll.className='mai-folder-delete-btn';delAll.onclick=()=>openScopeDelete({folder:targetFolder,label:targetLabel,counts:sc});actions.append(delAll);}
+  if(hasAny){const delAll=node('button',tr(path?'Ordnerdaten verwalten':'KI-Daten verwalten'));delAll.type='button';delAll.className='mai-folder-delete-btn';delAll.onclick=()=>openScopeDelete({folder:targetFolder,label:targetLabel,counts:sc});actions.append(delAll);}
   if(actions.childElementCount)head.append(actions);
   box.append(head);}
  let resultGeneration=0;$('mai-user-result').addEventListener('close',()=>resultGeneration++);
@@ -440,8 +589,13 @@ async function init(){
    const error=row.level==='error'||String(row.event||'').endsWith('_error')||Boolean(row.error||row.reason);
    if(!events[row.event]&&!error)continue;
    const card=node('div');card.className='mai-user-file mai-activity-event';card.classList.toggle('mai-activity-error',error);card.dataset.event=row.event;
-   card.append(node('strong',tr(row.event==='file_finished'&&row.kind==='ocr'?'Erkannter Text gespeichert':row.event==='file_finished'&&row.kind==='faces'?'Gesichter gespeichert':row.event==='file_finished'&&row.kind==='audio'?'Videoton transkribiert':events[row.event]||'Fehler')+(row.kind?' · '+tr(({descriptions:'Beschreibungen',ocr:'Texterkennung (OCR)',embeddings:'Visuelle Bildsuche',faces:'Personenerkennung',audio:'Videoton',both:'Beschreibungen und Bildsuche'})[row.kind]||row.kind):'')),node('span',new Date(row.time).toLocaleTimeString(i18n.language)));
-   if(row.path)card.append(node('p',row.path));
+   const fileLabel={ocr:'Erkannter Text gespeichert',faces:'Gesichter gespeichert',audio:'Videoton transkribiert'}[row.kind];
+   const event=tr((row.event==='file_finished'&&fileLabel)||events[row.event]||'Fehler');
+   const kind=({descriptions:'Beschreibungen',ocr:'Texterkennung (OCR)',embeddings:'Visuelle Bildsuche',faces:'Personenerkennung',audio:'Videoton',both:'Beschreibungen und Bildsuche'})[row.kind]||row.kind;
+   const showKind=kind&&!['embedding_finished','audio_finished','embedding_error','audio_error'].includes(row.event)
+    &&!(row.event==='file_finished'&&(fileLabel||row.kind==='descriptions'));
+   card.append(node('strong',event+(showKind?' · '+tr(kind):'')),node('span',new Date(row.time).toLocaleTimeString(i18n.language)));
+   if(row.path){const file=node('p',row.path);file.className='mai-event-path';card.append(file);}
    if(error){const detail=node('p',row.error||row.reason||tr('Für diesen älteren Eintrag wurde kein Fehlergrund gespeichert.'));detail.className='mai-error mai-error-detail';card.append(detail);}
    if(row.event==='run_finished')card.append(node('p',tr('{count} Dateien',{count:number(row.processed)})+' · '+duration(row.seconds)+(row.errors?' · '+tr('{count} Fehler',{count:number(row.errors)}):'')));
    box.append(card);

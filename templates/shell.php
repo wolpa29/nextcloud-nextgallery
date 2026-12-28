@@ -9,27 +9,52 @@ $tr = static fn(string $text): string => $isGerman ? $text : ($english[$text] ??
 
 <span class="ch-brand-copy"><strong>NextGallery</strong><small>Nextcloud</small></span></a>
   <nav><button data-view="timeline" class="active"><span data-icon="gallery"></span><?php p($tr('Galerie')); ?></button><button data-view="map"><span data-icon="map"></span><?php p($tr('Karte')); ?></button><button data-view="people"><span data-icon="people"></span><?php p($tr('Personen')); ?></button><button data-view="offline"><span data-icon="download"></span><?php p($tr('Offline')); ?></button><?php if (!empty($_['context']['aiUrl'])): ?><a id="ch-ai-link" data-view="ai" class="ch-ai-nav" aria-label="<?php p($tr('KI-Verarbeitung')); ?>" data-ai-entry href="<?php p($_['context']['aiUrl']); ?>"><span data-icon="processing"></span><span class="ch-ai-nav-full"><?php p($tr('KI-Verarbeitung')); ?></span><span class="ch-ai-nav-short" aria-hidden="true"><?php p($tr('KI')); ?></span></a><?php endif; ?></nav>
+  <div id="ch-nav-tip"></div>
   <div class="ch-side-bottom"><p id="ch-source-count"><?php p($tr('Keine Ordner ausgewählt')); ?></p><button data-view="settings" title="<?php p($tr('Einstellungen')); ?>"><span data-icon="settings"></span><span class="ch-nav-wide"><?php p($tr('Einstellungen')); ?></span><span class="ch-nav-compact"><?php p($tr('Optionen')); ?></span></button><span class="ch-version">NextGallery Server · <?php echo htmlspecialchars($_['context']['version'],ENT_QUOTES,'UTF-8'); ?></span><?php if (!empty($_['context']['sourceUrl'])): ?><a class="ch-version" href="<?php p($_['context']['sourceUrl']); ?>"><?php p($isGerman ? 'Server-Quellcode (AGPL)' : 'Server source (AGPL)'); ?></a><?php endif; ?></div>
  </aside>
  <main class="ch-main" id="app-content">
-  <header id="ch-top" class="ch-top"><div><h1 id="ch-title"><?php p($tr('Galerie')); ?></h1><button id="ch-gallery-switch" class="ch-gallery-switch" aria-haspopup="dialog"><span id="ch-gallery-name"></span><span aria-hidden="true" data-icon="chevron"></span></button><p id="ch-count" aria-live="polite"><?php p($tr('Wird geladen …')); ?></p></div><div class="ch-top-actions"><span id="ch-connection" hidden><?php p($tr('Offline')); ?></span><button id="ch-live" hidden><?php p($tr('Live öffnen')); ?></button><button id="ch-header-search" data-view="search" aria-label="<?php p($tr('Suche')); ?>" title="<?php p($tr('Suche')); ?>"><span data-icon="search"></span></button><button id="ch-refresh" aria-label="<?php p($tr('Galerie aktualisieren')); ?>" title="<?php p($tr('Galerie aktualisieren')); ?>"><span data-icon="refresh"></span></button></div></header>
+  <header id="ch-top" class="ch-top"><div class="ch-context"><button type="button" id="ch-close-search" hidden aria-label="<?php p($tr('Zurück')); ?>"><span data-icon="back"></span></button><h1 id="ch-title"><?php p($tr('Galerie')); ?></h1><button id="ch-gallery-switch" class="ch-gallery-switch" aria-haspopup="dialog"><span id="ch-gallery-name"></span><span aria-hidden="true" data-icon="chevron"></span></button><p id="ch-count" aria-live="polite"><?php p($tr('Wird geladen …')); ?></p></div><div class="ch-top-actions"><span id="ch-connection" hidden><?php p($tr('Offline')); ?></span><button id="ch-live" hidden><?php p($tr('Live öffnen')); ?></button><button id="ch-header-search" data-view="search" aria-label="<?php p($tr('Galerie durchsuchen')); ?>" title="<?php p($tr('Galerie durchsuchen')); ?>"><span data-icon="search"></span><span class="ch-search-shortcut"><?php p($tr('Galerie durchsuchen')); ?></span></button><button id="ch-refresh" aria-label="<?php p($tr('Galerie aktualisieren')); ?>" title="<?php p($tr('Galerie aktualisieren')); ?>"><span data-icon="refresh"></span></button></div></header>
   <div id="ch-message" role="status" hidden></div>
   <section id="ch-timeline-view">
-   <?php if (!empty($_['context']['aiUrl'])): ?><section id="ch-ai-feature" class="ch-ai-feature" data-ai-entry aria-labelledby="ch-ai-feature-title"><span class="ch-ai-feature-icon" data-icon="processing"></span><div><h2 id="ch-ai-feature-title"><?php p($tr('Bildinhalte finden')); ?></h2><p><?php p($tr('Beschreibungen, Text und Personen für deine Suche vorbereiten.')); ?></p></div><a class="ch-button ch-primary" href="<?php p($_['context']['aiUrl']); ?>"><?php p($tr('KI öffnen')); ?><span aria-hidden="true">→</span></a><button type="button" id="ch-ai-hint-dismiss" class="ch-ai-hint-dismiss" aria-label="<?php p($tr('Hinweis ausblenden')); ?>" title="<?php p($tr('Hinweis ausblenden')); ?>"><span aria-hidden="true">×</span></button></section><?php endif; ?>
+   <?php if (!empty($_['context']['aiUrl'])): ?><section id="ch-ai-feature" class="ch-ai-feature" data-ai-entry aria-labelledby="ch-ai-feature-title"><span class="ch-ai-feature-icon" data-icon="processing"></span><div><h2 id="ch-ai-feature-title"><?php p($tr('Bildinhalte finden')); ?></h2><p><?php p($tr('Beschreibungen, Text und Personen für deine Suche vorbereiten.')); ?></p></div><a class="ch-button ch-primary" href="<?php p($_['context']['aiUrl']); ?>"><?php p($tr('KI öffnen')); ?><span aria-hidden="true" data-icon="forward"></span></a><button type="button" id="ch-ai-hint-dismiss" class="ch-ai-hint-dismiss" aria-label="<?php p($tr('Hinweis ausblenden')); ?>" title="<?php p($tr('Hinweis ausblenden')); ?>"><span aria-hidden="true">×</span></button></section><?php endif; ?>
 
-   <div class="ch-toolbar"><div class="ch-filters" role="group" aria-label="<?php p($tr('Medientyp')); ?>"><button data-kind="" class="active"><?php p($tr('Alle')); ?></button><button data-kind="image"><?php p($tr('Bilder')); ?></button><button data-kind="video"><?php p($tr('Videos')); ?></button></div>
-    <button id="ch-period" aria-haspopup="dialog" aria-label="<?php p($tr('Zeitraum')); ?>"><?php p($tr('Zeitraum')); ?></button><button id="ch-display" aria-haspopup="dialog" aria-label="<?php p($tr('Darstellung')); ?>" title="<?php p($tr('Darstellung')); ?>"><span data-icon="settings"></span></button>
+   <div class="ch-toolbar"><div class="ch-filters" role="group" aria-label="<?php p($tr('Medientyp')); ?>"><button type="button" data-kind="" class="active"><?php p($tr('Alle')); ?></button><button type="button" data-kind="image"><?php p($tr('Bilder')); ?></button><button type="button" data-kind="video"><?php p($tr('Videos')); ?></button></div>
+    <button id="ch-period" aria-haspopup="dialog" aria-label="<?php p($tr('Zeitraum')); ?>"><span data-icon="date"></span><span class="ch-date-caption"><?php p($tr('Zeitraum')); ?></span></button><button id="ch-display" aria-haspopup="dialog" aria-label="<?php p($tr('Darstellung')); ?>" title="<?php p($tr('Darstellung')); ?>"><span data-icon="grid"></span></button>
    </div>
    <div class="ch-gallery-wrap"><div id="ch-scroll" tabindex="0" aria-label="<?php p($tr('Chronologische Galerie')); ?>"><div id="ch-empty" hidden><span data-icon="gallery"></span><h2><?php p($tr('Deine Galerie beginnt mit einem Ordner')); ?></h2><p><?php p($tr('Wähle die Ordner aus, die in deiner Zeitleiste erscheinen sollen.')); ?></p><button id="ch-choose" class="ch-primary"><?php p($tr('Ordner auswählen')); ?></button></div><div id="ch-canvas" role="group" aria-label="<?php p($tr('Fotos und Videos')); ?>"></div></div><div id="ch-fast-scroll" role="slider" tabindex="0" aria-label="<?php p($tr('Schnell durch Medien scrollen')); ?>" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="ch-fast-track"></span><span id="ch-fast-thumb"></span><span id="ch-fast-label"><strong id="ch-fast-date"></strong><small id="ch-fast-folder"></small></span></div><div id="ch-floating-date" aria-live="off"></div></div>
   </section>
   <section id="ch-search-view" class="ch-panel" hidden>
-   <div class="ch-toolbar"><div class="ch-filters" role="group" aria-label="<?php p($tr('Medientyp')); ?>"><button data-kind="" class="active"><?php p($tr('Alle')); ?></button><button data-kind="image"><?php p($tr('Bilder')); ?></button><button data-kind="video"><?php p($tr('Videos')); ?></button></div></div>
-   <form id="ch-search-form" role="search"><label for="ch-search-query"><?php p($tr('Galerie durchsuchen')); ?></label><div class="ch-search-input"><input id="ch-search-query" type="search" maxlength="200" placeholder="<?php p($tr('Suchbegriff eingeben')); ?>"><button class="ch-primary" type="submit"><?php p($tr('Suchen')); ?></button></div><div class="ch-search-options"><label class="ch-check ch-search-audio-option"><input type="checkbox" id="ch-search-audio-only" name="source" value="audio"> <span><?php p($tr('Nur gesprochene Wörter in Videos')); ?></span></label></div></form>
+   <form id="ch-search-form" role="search">
+    <div class="ch-search-input">
+     <label for="ch-search-query"><span data-icon="search"></span><span class="ch-visually-hidden"><?php p($tr('Galerie durchsuchen')); ?></span></label>
+     <input id="ch-search-query" type="search" maxlength="200" enterkeyhint="search" placeholder="<?php p($tr('Suchbegriff eingeben')); ?>">
+     <button class="ch-primary" type="submit"><?php p($tr('Suchen')); ?></button>
+    </div>
+    <div class="ch-search-refine">
+     <div class="ch-toolbar"><div class="ch-filters" role="group" aria-label="<?php p($tr('Medientyp')); ?>"><button type="button" data-kind="" class="active"><?php p($tr('Alle')); ?></button><button type="button" data-kind="image"><?php p($tr('Bilder')); ?></button><button type="button" data-kind="video"><?php p($tr('Videos')); ?></button></div></div>
+     <div class="ch-search-options"><label class="ch-check ch-search-audio-option"><input type="checkbox" id="ch-search-audio-only" name="source" value="audio"> <span><?php p($tr('Nur gesprochene Wörter in Videos')); ?></span></label></div>
+    </div>
+   </form>
    <p id="ch-search-status" role="status"><?php p($tr('Sucht in Dateinamen, Beschreibung, Tags, Objekten, OCR und gesprochenem Videoton deiner Galerie.')); ?></p>
+   <section id="ch-search-examples" aria-labelledby="ch-examples-title" hidden>
+    <h2 id="ch-examples-title"><?php p($tr('Suche ausprobieren')); ?></h2>
+    <div><?php foreach (['Sonnenuntergang', 'Geburtstag', 'Berge'] as $idea): ?><button type="button" data-search-example><span data-icon="search"></span><span><?php p($tr($idea)); ?></span></button><?php endforeach; ?></div>
+   </section>
+   <button id="ch-reset-search" type="button" hidden><span data-icon="resetSearch"></span><?php p($tr('Suche zurücksetzen')); ?></button>
    <div id="ch-search-results" role="group" aria-label="<?php p($tr('Suchergebnisse')); ?>"></div>
    <div id="ch-search-pages" class="ch-search-pages" hidden><button id="ch-search-prev" disabled><?php p($tr('Zurück')); ?></button><button id="ch-search-next" disabled><?php p($tr('Weitere Treffer')); ?></button></div>
   </section>
-  <section id="ch-map-view" hidden><div class="ch-map-top"><p id="ch-map-count"><?php p($tr('Fotos und Videos mit Standort')); ?></p><button id="ch-map-reset"><?php p($tr('Weltkarte')); ?></button></div><div id="ch-map" role="region" aria-label="<?php p($tr('Weltkarte mit Medienstandorten')); ?>"></div><p class="ch-map-note"><?php p($tr('Kartendaten: Natural Earth · Lokal geladen, ohne externe Kartenanfragen.')); ?></p></section>
+  <section id="ch-map-view" hidden>
+   <div class="ch-map-top">
+    <p id="ch-map-count" role="status"><?php p($tr('Fotos und Videos mit Standort')); ?></p>
+    <div class="ch-map-actions">
+     <button id="ch-map-fit" hidden><span data-icon="locate"></span><?php p($tr('Alle Orte')); ?></button>
+     <button id="ch-map-reset" title="<?php p($tr('Weltkarte')); ?>" aria-label="<?php p($tr('Weltkarte')); ?>"><span data-icon="world"></span></button>
+    </div>
+   </div>
+   <div id="ch-map" role="region" aria-label="<?php p($tr('Weltkarte mit Medienstandorten')); ?>"></div>
+   <p class="ch-map-note"><span data-icon="shield"></span><?php p($tr('Diese Karte wird lokal geladen.')); ?></p>
+  </section>
   <section id="ch-people-view" class="ch-panel" hidden>
    <div class="ch-people-toolbar">
     <div class="ch-filters ch-people-filter-group" role="group" aria-label="<?php p($tr('Filter')); ?>">
@@ -183,34 +208,62 @@ $tr = static fn(string $text): string => $isGerman ? $text : ($english[$text] ??
    </div>
   </section>
   <section id="ch-offline-view" class="ch-panel" hidden>
-   <div class="ch-section-head"><h2><?php p($tr('Vorschauen auf diesem Gerät')); ?></h2><p class="ch-hint"><?php p($tr('Wähle eine Galerie. Nur Vorschauen werden gespeichert. Originale und Videos bleiben in Nextcloud.')); ?></p></div>
-   <div class="ch-storage"><span data-icon="download"></span><div><strong id="ch-offline-count"><?php p($tr('Noch keine Sammlung')); ?></strong><p id="ch-offline-size"><?php p($tr('Vorschauen benötigen nur einen Teil des Speicherplatzes.')); ?></p></div></div>
-   <div class="ch-field">
-    <div class="ch-offline-fields">
-     <div class="ch-field"><label for="ch-offline-gallery"><?php p($tr('Galerie')); ?></label><select id="ch-offline-gallery"></select></div>
-     <div class="ch-field"><label for="ch-offline-limit"><?php p($tr('Maximale Anzahl Vorschauen')); ?></label><input type="number" id="ch-offline-limit" aria-describedby="ch-offline-limit-note" required inputmode="numeric" min="1" max="5000" value="1000"></div>
+   <section class="ch-local-collection" aria-labelledby="ch-offline-heading">
+    <div class="ch-section-head">
+     <h2 id="ch-offline-heading"><?php p($tr('Vorschauen auf diesem Gerät')); ?></h2>
+     <p class="ch-hint"><?php p($tr('Nur Vorschaubilder werden gespeichert. Originale und Videos bleiben in Nextcloud.')); ?></p>
     </div>
-    <p id="ch-offline-limit-note" class="ch-hint"><?php p($tr('Bis zu 5.000 Vorschauen · Speicherlimit 300 MB. Gespeichert wird in der aktuellen Sortierung.')); ?></p>
+    <div class="ch-storage" role="status">
+     <span data-icon="download"></span>
+     <div>
+      <strong id="ch-offline-count"><?php p($tr('Noch keine Sammlung')); ?></strong>
+      <p id="ch-offline-size"></p>
+      <meter id="ch-offline-usage" min="0" max="314572800" value="0" aria-label="<?php p($tr('Belegter Speicherplatz')); ?>" hidden></meter>
+     </div>
+    </div>
+    <div class="ch-field">
+     <div class="ch-offline-fields">
+      <div class="ch-field"><label for="ch-offline-gallery"><?php p($tr('Galerie')); ?></label><select id="ch-offline-gallery"></select></div>
+      <div class="ch-field"><label for="ch-offline-limit"><?php p($tr('Maximale Anzahl Vorschauen')); ?></label><input type="number" id="ch-offline-limit" aria-describedby="ch-offline-limit-note" required inputmode="numeric" min="1" max="5000" value="1000"></div>
+     </div>
+     <p id="ch-offline-limit-note" class="ch-hint"><?php p($tr('Bis zu 5.000 Vorschauen · Speicherlimit 300 MB. Gespeichert wird in der aktuellen Sortierung.')); ?></p>
+    </div>
+    <progress id="ch-offline-progress" value="0" max="1" aria-label="<?php p($tr('Fortschritt beim Speichern')); ?>" hidden></progress>
+    <div class="ch-panel-actions">
+     <button id="ch-pin" class="ch-primary"><span data-icon="download"></span><span id="ch-pin-label"><?php p($tr('Sammlung speichern')); ?></span></button>
+     <button id="ch-pin-cancel" hidden><?php p($tr('Abbrechen')); ?></button>
+     <button id="ch-show-saved" disabled><span data-icon="gallery"></span><?php p($tr('Gespeicherte Galerie ansehen')); ?></button>
+    </div>
+   </section>
+   <div class="ch-local-actions" id="ch-local-actions" hidden>
+    <a id="ch-open-offline" class="ch-button"><span data-icon="forward"></span><?php p($tr('Offline öffnen')); ?></a>
+    <button id="ch-export" disabled><span data-icon="download"></span><?php p($tr('Offline-Datei herunterladen')); ?></button>
+    <button id="ch-clear-offline" class="ch-danger" aria-haspopup="dialog"><span data-icon="reset"></span><?php p($tr('Sammlung entfernen')); ?></button>
    </div>
-   <progress id="ch-offline-progress" value="0" max="1" hidden></progress>
-   <div class="ch-panel-actions"><button id="ch-pin" class="ch-primary"><?php p($tr('Sammlung speichern')); ?></button><button id="ch-pin-cancel" hidden><?php p($tr('Abbrechen')); ?></button><button id="ch-show-saved" disabled><?php p($tr('Gespeicherte Galerie ansehen')); ?></button><a id="ch-open-offline" class="ch-button"><?php p($tr('Offline öffnen')); ?></a><button id="ch-export" disabled><?php p($tr('Offline-Datei herunterladen')); ?></button><button id="ch-clear-offline" class="ch-danger" aria-haspopup="dialog"><?php p($tr('Sammlung entfernen')); ?></button></div>
-   <details><summary><?php p($tr('Speicher und Datenschutz')); ?></summary><p class="ch-hint"><?php p($tr('Beim Aktualisieren bleibt die bisherige Sammlung bis zum erfolgreichen Abschluss verfügbar.')); ?> <?php p($tr('Die Sammlung bleibt auf diesem Gerät gespeichert. Entferne sie auf gemeinsam genutzten Geräten. Der Browser kann lokalen Speicher bei Platzmangel freigeben. Für erneutes Öffnen ohne Verbindung muss HTTPS auf diesem Gerät vertrauenswürdig sein. Alternativ öffnest du die heruntergeladene Offline-Datei im Browser.')); ?></p></details>
+   <details class="ch-local-help">
+    <summary><span data-icon="help"></span><?php p($tr('Speicher und Datenschutz')); ?><span data-icon="chevron"></span></summary>
+    <p class="ch-hint"><?php p($tr('Beim Aktualisieren bleibt die bisherige Sammlung bis zum erfolgreichen Abschluss verfügbar.')); ?></p>
+    <p class="ch-hint"><?php p($tr('Die Sammlung bleibt auf diesem Gerät gespeichert. Entferne sie auf gemeinsam genutzten Geräten. Der Browser kann lokalen Speicher bei Platzmangel freigeben. Für erneutes Öffnen ohne Verbindung muss HTTPS auf diesem Gerät vertrauenswürdig sein. Alternativ öffnest du die heruntergeladene Offline-Datei im Browser.')); ?></p>
+   </details>
   </section>
   <section id="ch-ai-view" data-ai-entry hidden></section>
   <section id="ch-settings-view" class="ch-panel" hidden>
    <div class="ch-settings-info">
-    <p class="ch-hint"><?php p($tr('Für alle Galerien in diesem Nextcloud-Konto')); ?></p>
+    <p id="ch-settings-scope" class="ch-hint"><?php p($tr('Für alle deine Galerien')); ?></p>
     <p id="ch-settings-status" class="ch-hint" role="status"><?php p($tr('Änderungen werden automatisch gespeichert.')); ?></p>
    </div>
-   <button id="ch-manage-galleries" aria-haspopup="dialog" class="ch-manage-row"><span data-icon="gallery"></span><span><strong><?php p($tr('Galerien verwalten')); ?></strong><small><?php p($tr('Namen und Nextcloud-Ordner bearbeiten')); ?></small></span><span aria-hidden="true" data-icon="forward"></span></button>
+   <button id="ch-manage-galleries" aria-haspopup="dialog" class="ch-manage-row"><span data-icon="gallery"></span><span><strong><?php p($tr('Galerien verwalten')); ?></strong><small id="ch-settings-current-gallery"><?php p($tr('Namen und Nextcloud-Ordner bearbeiten')); ?></small></span><span aria-hidden="true" data-icon="forward"></span></button>
+   <div class="ch-prefs-list">
    <section class="ch-settings-group">
-    <div class="ch-section-head"><h2><span data-icon="grid"></span><?php p($tr('Galerieansicht')); ?></h2><p class="ch-hint"><?php p($tr('Reihenfolge, Datumsgruppen und Raster gelten für alle Galerien.')); ?></p></div>
+    <div class="ch-section-head"><h2><span data-icon="grid"></span><?php p($tr('Galerieansicht')); ?></h2></div>
     <?php $displayDialog=false; include __DIR__.'/display-options.php'; ?>
    </section>
    <section class="ch-settings-group">
     <div class="ch-section-head"><h2><span data-icon="date"></span><?php p($tr('Datum')); ?></h2></div>
     <div class="ch-field"><label for="ch-date-mode"><?php p($tr('Datum bestimmen nach')); ?></label><select id="ch-date-mode" aria-describedby="ch-date-fallback"><option value="folder"><?php p($tr('Ordner zuerst')); ?></option><option value="metadata"><?php p($tr('Aufnahmedaten zuerst')); ?></option><option value="filename"><?php p($tr('Dateiname zuerst')); ?></option></select><p class="ch-hint" id="ch-date-fallback"></p></div>
-    <div class="ch-field"><label for="ch-timezone"><?php p($tr('Zeitzone')); ?></label><select id="ch-timezone"><?php foreach (DateTimeZone::listIdentifiers() as $zone): ?><option value="<?php p($zone); ?>"><?php p(str_replace('_', ' ', $zone)); ?></option><?php endforeach; ?></select></div>
+    <div class="ch-field"><label for="ch-timezone"><?php p($tr('Zeitzone')); ?></label><select id="ch-timezone"><?php foreach (DateTimeZone::listIdentifiers() as $zone): ?><option value="<?php p($zone); ?>"><?php p(str_replace('_', ' ', $zone)); ?></option><?php endforeach; ?></select>
+     <button type="button" class="ch-local-zone" id="ch-use-timezone" hidden></button>
+    </div>
    </section>
    <section class="ch-settings-group">
     <div class="ch-section-head"><h2><span data-icon="contrast"></span><?php p($tr('Darstellung')); ?></h2></div>
@@ -218,10 +271,13 @@ $tr = static fn(string $text): string => $isGerman ? $text : ($english[$text] ??
     <div class="ch-field"><span class="ch-field-label"><?php p($tr('Sprache')); ?></span><div class="ch-segmented" role="radiogroup" aria-label="<?php p($tr('Sprache')); ?>" data-control="ch-language"><button type="button" class="ch-seg-btn" data-value="system"><?php p($tr('System')); ?></button><button type="button" class="ch-seg-btn" data-value="de"><?php p($tr('Deutsch')); ?></button><button type="button" class="ch-seg-btn" data-value="en"><?php p($tr('English')); ?></button></div></div><select id="ch-language" hidden><option value="system"><?php p($tr('System')); ?></option><option value="de">Deutsch</option><option value="en">English</option></select>
    </section>
    <section class="ch-settings-group">
-    <div class="ch-section-head"><h2><span data-icon="refresh"></span><?php p($tr('Indexierung')); ?></h2><p id="ch-index-state"><?php p($tr('Noch nicht gestartet.')); ?></p></div>
-    <button id="ch-reindex"><?php p($tr('Ordner neu einlesen')); ?></button>
-    <p class="ch-hint"><?php p($tr('Neue Uploads und verschobene Dateien werden durch Nextclouds Hintergrundaufgaben regelmäßig eingelesen. „Galerie aktualisieren“ startet die Prüfung sofort.')); ?></p>
+    <div class="ch-section-head"><h2><span data-icon="refresh"></span><?php p($tr('Indexierung')); ?></h2><p class="ch-hint" id="ch-index-state" role="status"><?php p($tr('Noch nicht gestartet.')); ?></p></div>
+    <div class="ch-field ch-index-action">
+     <p class="ch-hint"><?php p($tr('Nextcloud prüft deine Ordner regelmäßig. Hier kannst du die Prüfung sofort starten.')); ?></p>
+     <button id="ch-reindex"><?php p($tr('Ordner neu einlesen')); ?></button>
+    </div>
    </section>
+   </div>
    <?php if (!empty($_['context']['aiUrl'])): ?><a id="ch-settings-ai-link" data-ai-entry class="ch-manage-row" href="<?php p($_['context']['aiUrl']); ?>"><span data-icon="processing"></span><span><strong><?php p($tr('KI-Verarbeitung')); ?></strong><small><?php p($tr('Läufe, Dateien und deine KI-Daten')); ?></small></span><span aria-hidden="true" data-icon="forward"></span></a><?php endif; ?>
   </section>
  </main>
@@ -231,7 +287,12 @@ $tr = static fn(string $text): string => $isGerman ? $text : ($english[$text] ??
     <p><?php p($tr('Nur die gespeicherten Vorschauen dieser Galerie werden auf diesem Gerät entfernt. Originaldateien auf Nextcloud bleiben erhalten.')); ?></p>
    </div>
    <div class="ch-confirm-actions"><button type="button" id="ch-offline-confirm-cancel"><?php p($tr('Abbrechen')); ?></button><button type="button" id="ch-offline-confirm-ok" class="ch-danger"><?php p($tr('Sammlung entfernen')); ?></button></div></dialog>
- <dialog id="ch-period-dialog" aria-labelledby="ch-period-title"><form method="dialog" class="ch-dialog-head"><h2 id="ch-period-title"><?php p($tr('Zeitraum')); ?></h2><button aria-label="<?php p($tr('Schließen')); ?>" class="ch-dialog-close"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button></form><aside id="ch-rail" aria-label="<?php p($tr('Zu einem Zeitraum springen')); ?>"></aside></dialog>
+ <dialog id="ch-period-dialog" aria-labelledby="ch-period-title"><form method="dialog" class="ch-dialog-head"><h2 id="ch-period-title"><?php p($tr('Zeitraum')); ?></h2><button aria-label="<?php p($tr('Schließen')); ?>" class="ch-dialog-close"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button></form>
+  <div id="ch-period-tools" hidden>
+   <label for="ch-period-year"><?php p($tr('Jahr')); ?></label><select id="ch-period-year"></select>
+   <label for="ch-period-month" hidden><?php p($tr('Monat')); ?></label><select id="ch-period-month" hidden></select>
+  </div>
+  <aside id="ch-rail" aria-label="<?php p($tr('Zu einem Zeitraum springen')); ?>"></aside></dialog>
  <dialog id="ch-display-dialog" aria-labelledby="ch-display-title"><form method="dialog" class="ch-dialog-head"><h2 id="ch-display-title"><?php p($tr('Galerieansicht')); ?></h2><button aria-label="<?php p($tr('Schließen')); ?>" class="ch-dialog-close"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button></form>
    <div class="ch-dialog-body">
     <?php $displayDialog=true; include __DIR__.'/display-options.php'; ?>
@@ -239,20 +300,80 @@ $tr = static fn(string $text): string => $isGerman ? $text : ($english[$text] ??
    <div class="ch-dialog-hint" role="status"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg><span><?php p($tr('Gilt für alle Galerien.')); ?></span></div></dialog>
  <dialog id="ch-galleries-dialog" aria-labelledby="ch-galleries-title"><form method="dialog" class="ch-dialog-head"><h2 id="ch-galleries-title"><?php p($tr('Galerie wechseln')); ?></h2><button aria-label="<?php p($tr('Schließen')); ?>" class="ch-dialog-close"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button></form>
    <div class="ch-dialog-body">
+    <input id="ch-gallery-filter" class="ch-picker-filter" type="search" autocomplete="off" placeholder="<?php p($tr('Galerien durchsuchen')); ?>" aria-label="<?php p($tr('Galerien durchsuchen')); ?>" aria-controls="ch-gallery-list" hidden>
     <div id="ch-gallery-list"></div>
+    <p id="ch-gallery-filter-empty" class="ch-picker-empty" role="status" hidden><?php p($tr('Keine passende Galerie.')); ?></p>
    </div>
    <div class="ch-dialog-foot"><button id="ch-new-gallery" class="ch-primary" aria-haspopup="dialog"><span data-icon="plus"></span><span id="ch-new-gallery-label"><?php p($tr('Neue Galerie')); ?></span></button></div></dialog>
  <dialog id="ch-gallery-editor" aria-labelledby="ch-gallery-editor-title"><form method="dialog" class="ch-dialog-head"><h2 id="ch-gallery-editor-title"><?php p($tr('Galerie bearbeiten')); ?></h2><button aria-label="<?php p($tr('Schließen')); ?>" class="ch-dialog-close"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button></form>
    <div class="ch-dialog-body">
-    <label for="ch-gallery-edit-name"><?php p($tr('Name')); ?></label><input id="ch-gallery-edit-name" type="text" maxlength="80" aria-describedby="ch-gallery-roots-hint" required><p id="ch-gallery-roots-hint" class="ch-hint"><?php p($tr('Diese Ordner bestimmen die Inhalte der Galerie und ihrer Karte.')); ?> <?php p($tr('Die Ordner für die KI-Verarbeitung wählst du separat unter Verarbeitung.')); ?></p><div id="ch-roots"></div>
+    <label for="ch-gallery-edit-name"><?php p($tr('Name')); ?></label><input id="ch-gallery-edit-name" type="text" maxlength="80" autocomplete="off" required>
+    <h3 id="ch-roots-heading"><?php p($tr('Nextcloud-Ordner')); ?></h3>
+    <p id="ch-gallery-roots-hint" class="ch-hint"><?php p($tr('Für Galerie und Karte. Die Ordner für die KI-Verarbeitung wählst du separat.')); ?></p>
+    <div id="ch-roots" role="group" aria-labelledby="ch-roots-heading" aria-describedby="ch-gallery-roots-hint"></div>
    </div>
    <div class="ch-dialog-foot"><button id="ch-add-root" aria-haspopup="dialog"><span data-icon="folder"></span><?php p($tr('Ordner hinzufügen')); ?></button><button id="ch-save-gallery" class="ch-primary"><?php p($tr('Speichern')); ?></button></div></dialog>
+ <dialog id="ch-gallery-discard" aria-labelledby="ch-gallery-discard-title">
+  <h2 id="ch-gallery-discard-title"><?php p($tr('Änderungen verwerfen?')); ?></h2>
+  <div class="ch-dialog-body"><p><?php p($tr('Deine Änderungen am Namen und an der Ordnerauswahl sind noch nicht gespeichert.')); ?></p></div>
+  <div class="ch-confirm-actions">
+   <button id="ch-gallery-keep-editing" autofocus><?php p($tr('Weiter bearbeiten')); ?></button>
+   <button id="ch-gallery-discard-ok" class="ch-danger"><?php p($tr('Verwerfen')); ?></button>
+  </div>
+ </dialog>
  <dialog id="ch-folder-dialog" aria-labelledby="ch-folder-title"><form method="dialog" class="ch-dialog-head"><h2 id="ch-folder-title"><?php p($tr('Ordner auswählen')); ?></h2><button aria-label="<?php p($tr('Ordnerauswahl schließen')); ?>" class="ch-dialog-close"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button></form><div class="ch-folder-path"><button id="ch-folder-up" aria-label="<?php p($tr('Übergeordneter Ordner')); ?>"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg></button><span id="ch-folder-path" aria-live="polite">/</span></div>
    <div class="ch-dialog-body">
+    <input id="ch-folder-filter" class="ch-picker-filter" type="search" autocomplete="off" placeholder="<?php p($tr('Unterordner filtern')); ?>" aria-label="<?php p($tr('Unterordner filtern')); ?>" aria-controls="ch-folder-list" hidden>
     <div id="ch-folder-list"></div>
+    <p id="ch-folder-filter-empty" class="ch-picker-empty" role="status" hidden><?php p($tr('Kein passender Unterordner.')); ?></p>
+    <p id="ch-folder-loading" role="status" class="ch-picker-empty" hidden><?php p($tr('Ordner werden geladen …')); ?></p>
    </div>
    <div class="ch-dialog-foot"><button id="ch-select-folder" class="ch-primary" disabled><?php p($tr('Diesen Ordner auswählen')); ?></button></div></dialog>
- <dialog id="ch-viewer" aria-label="<?php p($tr('Medienansicht')); ?>"><div class="ch-viewer-top"><div><strong id="ch-viewer-name"></strong><p id="ch-viewer-date"></p></div><button id="ch-viewer-close" aria-label="<?php p($tr('Medienansicht schließen')); ?>" class="ch-viewer-icon-btn"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button></div><div class="ch-viewer-stage"><button id="ch-viewer-prev" class="ch-viewer-nav" aria-label="<?php p($tr('Vorheriges Medium')); ?>"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button><div id="ch-viewer-media"></div><p id="ch-viewer-status" role="status" hidden></p><button id="ch-viewer-next" class="ch-viewer-nav" aria-label="<?php p($tr('Nächstes Medium')); ?>"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button></div><div class="ch-viewer-bottom"><span id="ch-viewer-detail"></span><details id="ch-analysis" hidden><summary><?php p($tr('Beschreibung und erkannter Text')); ?></summary><div id="ch-analysis-body"></div></details><a id="ch-original" target="_blank" rel="noopener" class="ch-button"><?php p($tr('Original öffnen')); ?></a></div></dialog>
+ <dialog id="ch-viewer" aria-label="<?php p($tr('Medienansicht')); ?>">
+  <header class="ch-viewer-top">
+   <button id="ch-viewer-close" type="button" aria-label="<?php p($tr('Medienansicht schließen')); ?>" class="ch-viewer-icon-btn">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+   </button>
+   <div aria-live="polite" aria-atomic="true"><strong id="ch-viewer-date"></strong><p id="ch-viewer-name" dir="auto"></p></div>
+   <span id="ch-viewer-position"></span>
+  </header>
+  <div class="ch-viewer-stage">
+   <div id="ch-viewer-media"></div>
+   <p id="ch-viewer-status" role="status" hidden></p>
+  </div>
+  <div class="ch-viewer-bottom">
+   <button id="ch-viewer-prev" type="button" class="ch-viewer-nav" aria-label="<?php p($tr('Vorheriges Medium')); ?>">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
+   </button>
+   <button type="button" id="ch-viewer-zoom" class="ch-viewer-icon-btn" aria-label="<?php p($tr('Vergrößern')); ?>" title="<?php p($tr('Vergrößern')); ?>">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5M7.5 10.5h6"/><path class="ch-zoom-in" d="M10.5 7.5v6"/></svg>
+   </button>
+   <details id="ch-analysis">
+    <summary aria-controls="ch-inspector" title="<?php p($tr('Details und Analyse')); ?>">
+     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11.5v5M12 7.5v.1"/></svg>
+     <span><?php p($tr('Info')); ?></span>
+    </summary>
+    <section id="ch-inspector" aria-labelledby="ch-inspector-title">
+     <header><h2 id="ch-inspector-title"><?php p($tr('Details')); ?></h2>
+      <button type="button" id="ch-inspector-close" aria-label="<?php p($tr('Details schließen')); ?>">
+       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+     </header>
+     <div class="ch-inspector-content" tabindex="0" role="region" aria-labelledby="ch-inspector-title">
+      <dl id="ch-viewer-detail"></dl>
+      <div id="ch-analysis-body"></div>
+     </div>
+    </section>
+   </details>
+   <button id="ch-viewer-next" type="button" class="ch-viewer-nav" aria-label="<?php p($tr('Nächstes Medium')); ?>">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+   </button>
+   <a id="ch-original" target="_blank" rel="noopener" class="ch-button" aria-label="<?php p($tr('Original öffnen')); ?>" title="<?php p($tr('Original öffnen')); ?>">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 4h7v7m0-7L10 14m-1-9H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3"/></svg>
+    <span><?php p($tr('Original öffnen')); ?></span>
+   </a>
+  </div>
+ </dialog>
   <dialog id="ch-people-reset-dialog" aria-labelledby="ch-people-reset-title">
    <form method="dialog" class="ch-dialog-head"><h2 id="ch-people-reset-title"><?php p($tr('Personenerkennung zurücksetzen?')); ?></h2><button aria-label="<?php p($tr('Schließen')); ?>" class="ch-dialog-close"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button></form>
    <div class="ch-dialog-body">
@@ -315,7 +436,7 @@ $tr = static fn(string $text): string => $isGerman ? $text : ($english[$text] ??
   <dialog id="ch-people-share-dialog" aria-labelledby="ch-people-share-title">
    <form method="dialog" class="ch-dialog-head"><h2 id="ch-people-share-title"><?php p($tr('Personensortierung teilen & übernehmen')); ?></h2><button aria-label="<?php p($tr('Schließen')); ?>" class="ch-dialog-close"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button></form>
    <div class="ch-dialog-body">
-    <p class="ch-hint"><?php p($tr('Deine Personensortierung ist zunächst privat. Hier kannst du sie für Mitbenutzer gemeinsamer Ordner freigeben oder eine freigegebene Sortierung übernehmen. Die Wiederverwendung roher Gesichtserkennungen wird separat vom Administrator eingestellt.')); ?></p>
+    <p class="ch-hint"><?php p($tr('Deine Sortierung ist privat, bis du sie freigibst. Ob Gesichtserkennungen wiederverwendet werden, legt der Administrator separat fest.')); ?></p>
     <div class="ch-people-share-box">
      <label class="ch-people-share-toggle-row" for="ch-people-share-toggle">
       <input type="checkbox" id="ch-people-share-toggle">
@@ -324,6 +445,7 @@ $tr = static fn(string $text): string => $isGerman ? $text : ($english[$text] ??
        <small><?php p($tr('Andere Konten können deine Zusammenführungen, Namen, Titelbilder und „Unbekannte Personen“ nur für Fotos übernehmen, auf die sie in Nextcloud selbst Lesezugriff haben.')); ?></small>
       </span>
      </label>
+     <p id="ch-people-sharing-status" role="status" class="ch-hint"></p>
     </div>
     <div class="ch-people-share-available-section">
      <h3><?php p($tr('Freigegebene Sortierungen für diese Galerie')); ?></h3>

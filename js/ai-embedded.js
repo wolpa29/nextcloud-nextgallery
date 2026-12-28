@@ -3,6 +3,7 @@
  function init(){
   const shell=document.querySelector('.mai-shell[data-embedded="true"]');
   if(!shell||window.parent===window)return;
+  shell.dataset.inGallery='true';
   document.addEventListener('click',event=>{
    const link=event.target.closest('a[href]');if(!link)return;
    const target=new URL(link.href,location.href);

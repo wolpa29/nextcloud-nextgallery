@@ -1,4 +1,4 @@
-@import url('app-theme.css?v=0.4.53');
+@import url('app-theme.css?v=0.4.54');
 /* Workspace layout; app-theme.css supplies the shared native palette. */
 .mai-shell{display:flex;width:100%;height:100%;min-height:0;overflow:hidden;background:var(--color-main-background)}
 #app-navigation.mai-navigation{display:block;position:relative;inset:auto;float:none;flex:0 0 224px;width:224px;min-width:224px;max-width:224px;height:100%;margin:0;padding:26px 14px;box-sizing:border-box;border-right:1px solid var(--color-border);background:var(--color-main-background);overflow-y:auto;transform:none;visibility:visible;z-index:auto}
@@ -293,42 +293,13 @@
 
 .mai-user #mai-pipeline-settings{max-width:none;margin-inline:0}.mai .mai-user-folder{max-width:none;width:100%;align-items:flex-start}
 
-#media-ai-user .mai-processing-card .mai-run-surface{align-self:stretch;width:100%;box-sizing:border-box;background:var(--ng-low);border:1px solid var(--ng-line);border-radius:14px;padding:12px 16px;margin:10px 0 0;display:flex;flex-direction:column;gap:5px}
-#media-ai-user .mai-processing-card .mai-run-surface [role=status]{overflow-wrap:anywhere;font-size:13px;font-weight:500;color:var(--ng-text);margin:0}
 #mai-processing-admin [data-admin-pipeline]{padding:16px 0;border-bottom:1px solid var(--ng-line)}
 #mai-processing-admin [data-admin-pipeline]:last-of-type{border-bottom:0}
 
-/* Align matching rows across all independent pipeline cards. */
-#media-ai-user .mai-processing-options{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px;margin:14px 0 20px}
-#media-ai-user .mai-processing-card{display:grid;grid-template-rows:subgrid;grid-row:span 6;row-gap:0;min-width:0;align-items:start;padding:20px 22px;border-radius:20px;box-shadow:0 2px 10px rgba(0,0,0,.03);transition:border-color .15s,box-shadow .15s}
-#media-ai-user .mai-processing-card[data-card-state=running]{border-color:var(--ng-accent);box-shadow:0 4px 16px rgba(40,100,75,.08)}
-#media-ai-user .mai-processing-card:nth-child(-n+4){margin-bottom:16px}
-#media-ai-user .mai-processing-card>h3{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;margin:0 0 4px;font-size:16px;font-weight:650}
-#media-ai-user .mai-processing-card>h3[data-state-label]::after{content:attr(data-state-label);font-size:11.5px;font-weight:600;padding:3px 10px;border-radius:999px;background:var(--ng-soft);color:var(--ng-muted);white-space:nowrap;letter-spacing:0;line-height:1.4}
-#media-ai-user .mai-processing-card>h3[data-state=running]::after,#media-ai-user .mai-processing-card>h3[data-state=queued]::after{background:var(--ng-selected);color:var(--ng-on-selected)}
-#media-ai-user .mai-processing-card>h3[data-state=finished]::after{background:color-mix(in srgb,var(--color-success) 16%,var(--ng-surface));color:var(--color-success-text,var(--color-success))}#media-ai-user .mai-processing-card>h3[data-state=partial]::after{background:color-mix(in srgb,var(--ng-danger) 8%,var(--ng-surface));color:var(--ng-danger)}
-#media-ai-user .mai-processing-card>h3[data-state=error]::after,#media-ai-user .mai-processing-card>h3[data-state=offline]::after{background:color-mix(in srgb,var(--ng-danger) 15%,var(--ng-surface));color:var(--ng-danger)}
-#media-ai-user .mai-processing-card>.mai-data-count{font-size:34px;font-weight:700;letter-spacing:-1px;margin:2px 0;color:var(--ng-text)}
-#media-ai-user .mai-processing-card>.mai-muted{color:var(--ng-muted);font-size:12.5px;margin:2px 0 8px}
-#media-ai-user .mai-pipeline-controls{display:flex;flex-wrap:wrap;gap:8px;width:100%;min-width:0;margin:6px 0 10px;align-self:start}
-#media-ai-user .mai-pipeline-controls>button{flex:1 1 160px;min-width:0;min-height:44px;margin:0;padding:8px 12px;white-space:normal;overflow-wrap:anywhere;font-weight:600;line-height:1.4}
-#media-ai-user .mai-processing-card>p{overflow-wrap:anywhere}
-#media-ai-user .mai-processing-card>p[role=status]{width:100%;margin:2px 0 0;padding:0;min-height:0;font-size:12.5px;line-height:1.4;color:var(--ng-muted);display:flex;flex-wrap:wrap;align-items:baseline;align-content:flex-start;gap:0 4px}
-#media-ai-user .mai-processing-card>p[role=status]::before{content:'';flex-basis:100%;height:6px;border-radius:999px;margin-bottom:8px;background:linear-gradient(to right,var(--ng-accent) 0 var(--done-pct,0%),var(--ng-danger) var(--done-pct,0%) var(--error-pct,0%),var(--ng-soft) var(--error-pct,0%) 100%)}
-#media-ai-user button.mai-text-button{min-height:0!important;padding:0 2px!important;margin:0!important;border:0!important;border-radius:4px;background:transparent!important;font-size:inherit;line-height:inherit;font-weight:600;display:inline;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
-#media-ai-user .mai-processing-card .mai-run-surface h4{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--ng-muted);margin:0}
-#media-ai-user .mai-processing-card .mai-run-surface p{margin:0;font-size:12px}
-#media-ai-user .mai-processing-card .mai-run-surface #mai-faces-link{width:100%;margin-top:4px;min-height:36px;border-radius:10px;font-size:13px;font-weight:600}
-#media-ai-user .mai-selection-bar{background:var(--ng-surface);border:1px solid var(--ng-line);border-radius:16px;padding:16px 20px;margin:20px 0}
-#media-ai-user .mai-data-section{background:var(--ng-surface);border:1px solid var(--ng-line);border-radius:16px;padding:14px 20px;margin-top:16px}
-#media-ai-user .mai-summary-stages{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-#media-ai-user .mai-summary-stages>section{border-radius:18px;padding:18px 20px;box-shadow:0 2px 8px rgba(0,0,0,.02)}
-#media-ai-user .mai-summary-stages>section::before{content:'';display:block;height:5px;border-radius:999px;margin-bottom:12px;background:linear-gradient(to right,var(--ng-accent) 0 var(--done-pct,0%),var(--ng-danger) var(--done-pct,0%) var(--error-pct,0%),var(--ng-soft) var(--error-pct,0%) 100%)}
 #media-ai-user .mai-summary-metrics>button{background:var(--ng-low);border:1px solid var(--ng-line);border-radius:12px;padding:10px 12px;transition:background .15s,border-color .15s}
 #media-ai-user .mai-summary-metrics>button:hover{background:var(--ng-soft);border-color:var(--ng-accent)}
 #media-ai-user .mai-summary-metrics>button[data-metric-kind=done] strong{color:var(--color-success-text,var(--ng-accent))}
 #media-ai-user .mai-summary-metrics>button[data-metric-kind=error] strong{color:var(--ng-danger)}
-#media-ai-user .mai-user-folder,#media-ai-user .mai-user-file{background:var(--ng-surface);border:1px solid var(--ng-line);border-radius:14px;padding:14px 18px!important;margin:0 0 10px!important}
 #media-ai-user .mai-user-badges span{border-radius:999px;padding:4px 10px;font-weight:500;border:1px solid var(--ng-line);background:var(--ng-low);color:var(--ng-text)}
 #media-ai-user .mai-user-badges span[data-badge-state=done]{background:color-mix(in srgb,var(--color-success) 14%,var(--ng-surface));color:var(--color-success-text,var(--ng-text));border-color:color-mix(in srgb,var(--color-success) 32%,var(--ng-line))}
 #media-ai-user .mai-user-badges span[data-badge-state=error]{background:color-mix(in srgb,var(--ng-danger) 14%,var(--ng-surface));color:var(--ng-danger);border-color:color-mix(in srgb,var(--ng-danger) 35%,var(--ng-line))}
@@ -352,9 +323,7 @@
 .mai #mai-embedding-result{white-space:pre-line;line-height:1.6}
 
 /* Activity errors and complete current batches. */
-#media-ai-user .mai-activity-event{border-left:4px solid var(--ng-accent)!important}
 #media-ai-user .mai-activity-error>strong,#media-ai-user .mai-activity-error .mai-error-detail,#media-ai-user button.mai-error{color:var(--color-error-text,var(--color-error,#b91c1c))}
-#media-ai-user .mai-activity-error{border-left:4px solid var(--color-error,#b91c1c)!important;padding-left:16px}
 #media-ai-user .mai-error-detail{white-space:pre-wrap;overflow-wrap:anywhere}
 #media-ai-user .mai-run-surface [role=status]{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:6px}
 #media-ai-user .mai-run-surface .mai-current-elapsed{font-size:12px;font-variant-numeric:tabular-nums}
@@ -389,7 +358,6 @@
 #media-ai-user .mai-user-folder-row>.mai-user-folder strong{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600}
 #media-ai-user .mai-user-folder-row>.mai-user-folder strong::before{content:'';width:16px;height:16px;flex-shrink:0;background:var(--ng-accent,var(--color-primary-element,#00679e));-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z'/%3E%3C/svg%3E") center/contain no-repeat}
 #media-ai-user .mai-user-folder-row>.mai-user-folder span{font-size:12px;color:var(--ng-muted);font-variant-numeric:tabular-nums}
-#media-ai-user .mai-user-file{padding:10px 14px!important;margin:0 0 8px!important;border-radius:12px;min-height:46px;justify-content:flex-start!important;gap:8px 12px!important}
 #media-ai-user .mai-user-file>a{font-size:13.5px;font-weight:550;color:var(--ng-text);text-decoration:none;margin-right:auto}
 #media-ai-user .mai-user-file>a:hover{color:var(--ng-accent);text-decoration:underline}
 #media-ai-user .mai-user-file>button{min-height:32px;padding:4px 12px;font-size:12px;border-radius:8px}
@@ -448,12 +416,10 @@
 #media-ai-user .mai-library-toolbar select:has(option:checked:not([value=all])){background-color:var(--ng-selected);border-color:var(--ng-accent);color:var(--ng-on-selected)}
 @media(max-width:640px){
  #media-ai-user .mai-selection-section{padding:16px}
- #media-ai-user .mai-processing-options .mai-processing-card{margin-bottom:0;padding:16px}
  #media-ai-user .mai-pipeline-controls>button,#media-ai-user .mai-library-toolbar :is(input,select,button),#media-ai-user .mai-user-file>button,#media-ai-user .mai-folder-stages .mai-check,#media-ai-user button.mai-folder-delete-btn{min-height:44px}
  #media-ai-user button.mai-folder-delete-btn{max-width:100%;white-space:normal}
  #media-ai-user button.mai-scope-option{flex-direction:column;align-items:flex-start;gap:8px}
  #media-ai-user button.mai-scope-option>div{flex:auto}
- #media-ai-user #mai-pipeline-logs>.mai-actions>*{width:100%}
  #media-ai-user .mai-library-toolbar :is(input,select),:is(#media-ai-user,#media-ai-admin) label :is(input:not([type=checkbox]),textarea,select){font-size:16px}
  #media-ai-admin .mai-grid label{min-width:0}
 }
@@ -886,57 +852,104 @@
 }
 #media-ai-user #mai-user-selection-status:not(:empty)::before {content:'✓';margin-inline-end:8px}
 
-/* Status and controls */
-#media-ai-user .mai-selection-bar {margin:0 0 var(--personal-section-gap);border-radius:20px;gap:16px;padding:var(--personal-panel-padding)}
-#media-ai-user .mai-selection-bar>div {flex:1;min-width:0}
-#media-ai-user .mai-selection-bar p {margin-top:3px;font-size:13px}
-#media-ai-user .mai-selection-bar button,#media-ai-user .mai-section-heading button {
- display:inline-flex;
- justify-content:center;
- align-items:center;
- gap:8px;
- margin:0;
- background:var(--ng-selected);
- color:var(--ng-on-selected);
- border:1px solid transparent;
- font-weight:600;
- border-radius:16px;
+/* Processing overview. The disclosure, progress and task action share one row. */
+#media-ai-user .mai-header:has(#mai-page-subtitle:empty){margin-bottom:20px}
+#media-ai-user #mai-page-subtitle:empty,#media-ai-user #mai-search-index-status:empty{display:none}
+#media-ai-user .mai-selection-bar{display:flex;align-items:center;gap:12px;padding:12px 16px;margin:0 0 24px;border:1px solid var(--ng-line);border-radius:18px;background:var(--ng-surface)}
+#media-ai-user .mai-selection-bar>div{flex:1;min-width:0;overflow-wrap:anywhere}
+#media-ai-user .mai-selection-bar p{margin:2px 0 0;font-size:13px;line-height:1.45}
+#media-ai-user .mai-selection-bar button,#media-ai-user .mai-section-heading button{
+ display:inline-flex;align-items:center;justify-content:center;gap:8px;
+ min-height:44px;margin:0;padding:8px 16px;border:1px solid transparent;
+ border-radius:14px;background:var(--ng-selected);color:var(--ng-on-selected);font-weight:600;
 }
-#media-ai-user .mai-section-heading button .mai-panel-icon {padding:0;background:transparent;color:inherit;width:18px;height:18px}
-#media-ai-user :is(.mai-section-heading,.mai-selection-bar) button:hover {border-color:var(--ng-accent)}
-#media-ai-user .mai-processing-options {gap:0 20px;margin:16px 0 var(--personal-section-gap)}
-#media-ai-user .mai-processing-options .mai-processing-card:nth-child(-n+4) {margin-bottom:20px}
-#media-ai-user .mai-processing-card>h3 {display:grid;grid-template-columns:auto minmax(0,1fr) auto;line-height:1.35;align-self:stretch}
-#media-ai-user .mai-processing-card>h3[data-state-label]::after {max-width:15ch;text-align:center;overflow-wrap:anywhere}
-#media-ai-user .mai-processing-card>.mai-data-count {margin:8px 0 0;font-size:30px;font-variant-numeric:tabular-nums;line-height:1.2}
-#media-ai-user .mai-processing-card>.mai-muted {font-size:13px;line-height:1.5;margin:6px 0 0}
-#media-ai-user .mai-pipeline-controls {gap:8px;margin:16px 0 14px}
-#media-ai-user .mai-processing-card .mai-run-surface {
- background:none;
- border:0;
- border-radius:0;
- padding:0;
- margin:12px 0 0;
- gap:8px;
+#media-ai-user .mai-section-heading button .mai-panel-icon{padding:0;background:transparent;color:inherit;width:18px;height:18px}
+#media-ai-user :is(.mai-section-heading,.mai-selection-bar) button:hover{border-color:var(--ng-accent)}
+#media-ai-user .mai-title{margin:0 2px 12px}
+#media-ai-user .mai-title h3{margin:0;font-size:17px}
+#media-ai-user #mai-online{display:flex;background:transparent;border:0;color:var(--ng-muted);font-size:13px;padding:0}
+#media-ai-user #mai-online::before{width:7px;height:7px;background:var(--ng-accent)}
+#media-ai-user #mai-online:is([data-state=error],[data-state=offline])::before{background:var(--ng-danger)}
+#media-ai-user .mai-processing-options{display:block;margin:0;padding:0 20px;background:var(--ng-surface);border:1px solid var(--ng-line);border-radius:20px}
+#media-ai-user .mai-processing-options .mai-processing-card{
+ display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1.15fr) minmax(180px,.75fr);
+ grid-template-areas:'header progress controls' 'run run run' 'info info info';
+ align-items:center;justify-content:stretch;gap:0 24px;
+ min-width:0;margin:0;padding:14px 0;background:none;border:0;border-radius:0;box-shadow:none;
 }
-#media-ai-user .mai-processing-card .mai-run-surface p:empty {display:none}
-#media-ai-user .mai-processing-card .mai-run-surface h4 {display:none}
-/* The heading already shows the phase. Keep the equivalent live region for
-   screen readers and show the filenames whenever a worker is active. */
-#media-ai-user .mai-processing-card:not([data-card-state=reset]) .mai-run-surface [role=status]:not(:has(*)) {
- position:absolute;
- width:1px;
- height:1px;
- clip-path:inset(50%);
- overflow:hidden;
+#media-ai-user .mai-processing-card+.mai-processing-card{border-top:1px solid var(--ng-line)}
+#media-ai-user .mai-task-header{grid-area:header;position:relative;min-width:0}
+#media-ai-user .mai-task-header h3{font-size:15px;line-height:1.35;margin:0;color:var(--ng-text);font-weight:650}
+#media-ai-user .mai-processing-card .mai-task-toggle{
+ display:flex;align-items:center;justify-content:flex-start;gap:8px;
+ padding:0 0 0 52px;width:100%;margin:0;border:0;background:none;color:inherit;
+ min-height:44px;padding-block:0 22px;font:inherit;letter-spacing:inherit;text-align:start;white-space:normal;
 }
-#media-ai-user .mai-processing-card .mai-run-surface #mai-faces-link {min-height:44px}
-#media-ai-user :is(.mai-data-section,.mai-help)>summary {min-height:44px;cursor:pointer;padding:10px 0}
-#media-ai-user .mai-data-section {margin-top:var(--personal-section-gap);padding:12px var(--personal-panel-padding);border-radius:20px}
-#media-ai-user .mai-data-section[open] {padding-bottom:var(--personal-panel-padding)}
-#media-ai-user .mai-data-section p {margin:12px 0 16px}
-#media-ai-user .mai-data-section .mai-actions {gap:8px}
-#media-ai-user .mai-data-section .mai-actions button {min-height:44px;margin:0}
+#media-ai-user .mai-task-toggle:hover{color:var(--ng-accent)}
+#media-ai-user .mai-task-toggle .mai-panel-icon{position:absolute;inset-inline-start:0;top:50%;transform:translateY(-50%);border-radius:12px}
+#media-ai-user .mai-task-toggle::after,#media-ai-user .mai-data-section>summary::after{
+ content:'';flex:none;width:7px;height:7px;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:translateY(-2px) rotate(45deg);color:var(--ng-muted);
+}
+#media-ai-user .mai-task-toggle[aria-expanded=true]::after,#media-ai-user .mai-data-section[open]>summary::after{transform:translateY(2px) rotate(225deg)}
+#media-ai-user .mai-task-meta{display:flex;align-items:center;flex-wrap:wrap;gap:0 6px;padding-inline-start:52px;margin-top:-20px;position:relative;pointer-events:none;color:var(--ng-muted);font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+#media-ai-user .mai-task-meta [data-task-state]{font-weight:600}
+#media-ai-user .mai-stock::before{content:'·';margin-right:6px}
+#media-ai-user .mai-processing-card .mai-data-count{display:inline;color:inherit;font:inherit;font-variant-numeric:tabular-nums;letter-spacing:0;margin:0}
+#media-ai-user .mai-processing-card:is([data-card-state=running],[data-card-state=queued]) [data-task-state]{color:var(--ng-accent)}
+#media-ai-user .mai-processing-card:is([data-card-state=offline],[data-card-state=error],[data-card-state=partial]) [data-task-state]{color:var(--ng-danger)}
+#media-ai-user .mai-processing-card[data-card-state=disabled] .mai-panel-icon{background:var(--ng-low);color:var(--ng-muted)}
+#media-ai-user .mai-pipeline-controls{grid-area:controls;display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%;min-width:0;margin:0}
+#media-ai-user .mai-pipeline-controls>button{
+ flex:1 1 150px;min-width:0;min-height:44px;margin:0;padding:8px 12px;
+ border:1px solid transparent;border-radius:14px;white-space:normal;overflow-wrap:anywhere;
+ background:var(--ng-selected);color:var(--ng-on-selected);font-size:13px;
+ font-weight:600;line-height:1.35;
+}
+#media-ai-user .mai-pipeline-controls>button[data-user-action=pause],#media-ai-user [data-card-state=finished] .mai-pipeline-controls>button{color:var(--ng-text);background:var(--ng-surface);border-color:var(--ng-line)}
+#media-ai-user .mai-pipeline-controls>button:enabled:hover{border-color:var(--ng-accent);background:var(--ng-soft);color:var(--ng-text)}
+#media-ai-user .mai-pipeline-controls>button:disabled{background:var(--ng-low);color:var(--ng-muted);opacity:.84}
+#media-ai-user .mai-processing-card>p[role=status]{grid-area:progress;display:flex;position:relative;align-items:center;flex-wrap:wrap;min-width:0;gap:0 8px;min-height:36px;margin:0;padding:0 0 10px;color:var(--ng-muted);font-size:13px;font-variant-numeric:tabular-nums;line-height:1.45;overflow-wrap:anywhere}
+#media-ai-user .mai-processing-card>p[data-has-progress="1"]::after{content:'';position:absolute;inset:auto 0 0;height:5px;border-radius:999px;background:linear-gradient(to right,var(--ng-accent) 0 var(--done-pct,0%),var(--ng-danger) var(--done-pct,0%) var(--error-pct,0%),var(--ng-soft) var(--error-pct,0%) 100%)}
+#media-ai-user .mai-processing-card>p[data-has-progress="0"]{padding-bottom:0}
+#media-ai-user button.mai-text-button{display:inline-flex;align-items:center;min-height:44px;padding:0;margin:0;border:0;background:transparent;font:inherit;color:var(--ng-accent);font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+#media-ai-user button.mai-text-button.mai-error{color:var(--ng-danger)}
+#media-ai-user .mai-processing-card .mai-run-surface{grid-area:run;display:block;width:100%;padding:0;margin:0;border:0;border-radius:0;background:none}
+#media-ai-user .mai-processing-card .mai-run-surface p{margin:8px 0 0;font-size:13px;line-height:1.5;color:var(--ng-muted);overflow-wrap:anywhere}
+#media-ai-user .mai-processing-card .mai-run-surface [role=status]{display:flex;gap:4px 12px;flex-flow:row wrap;align-items:center}
+#media-ai-user .mai-processing-card .mai-run-surface [role=status]:not(:has(*)),#media-ai-user .mai-run-surface p:empty{display:none}
+#media-ai-user .mai-run-surface .mai-current-elapsed{font-size:12px;font-variant-numeric:tabular-nums;margin-left:auto}
+#media-ai-user .mai-run-surface .mai-current-path{min-width:0;overflow-wrap:anywhere}
+#media-ai-user .mai-processing-card>.mai-task-detail{grid-area:info;display:grid;gap:8px;margin:12px 0 0;padding:12px 16px;background:var(--ng-low);color:var(--ng-muted);border-radius:12px}
+#media-ai-user .mai-task-detail p{margin:0;font-size:13px;line-height:1.5}
+#media-ai-user .mai-task-detail p:empty{display:none}
+#media-ai-user .mai-task-detail #mai-faces-link{width:fit-content;margin:0;min-height:44px}
+#media-ai-user .mai-data-section{margin:24px 0 0;padding:8px 16px;border:1px solid var(--ng-line);border-radius:16px;background:var(--ng-surface)}
+#media-ai-user .mai-data-section>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 4px;cursor:pointer;font-size:14px;font-weight:600;list-style:none;min-height:44px}
+#media-ai-user .mai-data-section>summary::-webkit-details-marker{display:none}
+#media-ai-user .mai-data-section p{margin:4px 0 12px;font-size:13px}
+#media-ai-user .mai-data-section .mai-actions{gap:8px;margin:0 0 8px}
+#media-ai-user .mai-data-section .mai-actions button{margin:0;padding:8px 12px;border:1px solid var(--ng-line);border-radius:12px;min-height:44px;color:var(--ng-danger);background:var(--ng-surface);font-size:13px}
+#media-ai-user #mai-search-index-status{margin:12px 0 0}
+@media(max-width:1000px){
+ #media-ai-user .mai-processing-options .mai-processing-card{column-gap:16px;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(150px,.8fr)}
+}
+@media(max-width:760px){
+ #media-ai-user .mai-selection-bar{margin-bottom:20px;gap:8px;padding:12px}
+ #media-ai-user .mai-selection-bar button{width:auto;padding-inline:12px;font-size:13px;max-width:40%}
+ #media-ai-user .mai-processing-options{padding:0 12px}
+ #media-ai-user .mai-processing-options .mai-processing-card{grid-template-columns:minmax(0,1fr) minmax(92px,36%);grid-template-areas:'header controls' 'progress progress' 'run run' 'info info';gap:0 8px;padding:12px 0}
+ #media-ai-user .mai-processing-card .mai-task-toggle{padding-inline-start:40px;font-size:14px;gap:6px}
+ #media-ai-user .mai-task-toggle .mai-panel-icon{width:18px;height:18px;padding:7px;top:0;transform:none;border-radius:10px}
+ #media-ai-user .mai-task-meta{padding-inline-start:40px;font-size:12px}
+ #media-ai-user .mai-pipeline-controls>button{padding:6px 8px;font-size:12px}
+ #media-ai-user .mai-processing-card>p[role=status]{min-height:0;margin-top:8px;padding-bottom:10px;font-size:12px}
+ #media-ai-user .mai-processing-card>p[role=status]:has(button){margin-top:0;padding-bottom:6px}
+ #media-ai-user .mai-processing-card>p[role=status][data-has-progress="0"]{padding:0}
+ #media-ai-user .mai-run-surface .mai-current-elapsed{margin-left:0}
+ #media-ai-user .mai-run-surface .mai-current-path{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+ #media-ai-user .mai-open .mai-run-surface .mai-current-path{white-space:normal}
+ #media-ai-user .mai-data-section .mai-actions{display:grid;grid-template-columns:minmax(0,1fr)}
+}
 
 /* Folder selection, schedule and filters */
 #media-ai-user #mai-user-selection-fields {display:grid;grid-template-columns:minmax(0,1fr);gap:var(--personal-section-gap)}
@@ -953,16 +966,16 @@
 #media-ai-user .mai-selected-folders>li {
  display:grid;
  grid-template-columns:minmax(0,1fr) auto;
- background:var(--ng-low);
- gap:16px;
- border-radius:16px;
- padding:16px;
+ background:transparent;
+ gap:12px;
+ border:0;border-top:1px solid var(--ng-line);border-radius:0;
+ padding:16px 0 0;
 }
 #media-ai-user .mai-selected-folders>li>span {font-size:14px;font-weight:600}
 #media-ai-user .mai-folder-actions {grid-area:1/2;display:flex;gap:8px;flex-wrap:wrap}
 #media-ai-user .mai-folder-actions button {min-height:44px;margin:0;font-size:13px;background:var(--ng-surface);padding:6px 12px}
-#media-ai-user .mai-folder-stages {grid-column:1/-1;margin:0;gap:8px}
-#media-ai-user .mai-folder-stages .mai-check {min-height:44px;white-space:normal;cursor:pointer;line-height:1.35}
+#media-ai-user .mai-folder-stages {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));grid-column:1/-1;margin:0;gap:8px}
+#media-ai-user .mai-folder-stages .mai-check {min-height:44px;border-radius:12px;white-space:normal;cursor:pointer;line-height:1.35}
 #media-ai-user .mai-folder-stages .mai-check:has(input:disabled) {cursor:help}
 #media-ai-user .mai-folder-stages .mai-check:hover:has(input:enabled) {border-color:var(--ng-accent)}
 #media-ai-user .mai-selection-section input[type=checkbox] {width:18px;height:18px;flex:none;accent-color:var(--ng-accent)}
@@ -1004,79 +1017,135 @@
  }
 }
 
-/* Files and activities */
-#media-ai-user .mai-library-toolbar,#media-ai-user #mai-pipeline-logs>.mai-actions {
- display:grid;
- grid-template-columns:repeat(5,minmax(0,1fr));
- align-items:end;
- gap:16px;
- padding:var(--personal-panel-padding);
- border:1px solid var(--ng-line);
- border-radius:20px;
- background:var(--ng-surface);
- margin-bottom:var(--personal-section-gap);
+/* Search, processing filters and event filters */
+#media-ai-user :is(.mai-library-toolbar,#mai-pipeline-logs>.mai-actions){
+ display:grid;grid-template-columns:minmax(0,1fr) auto 44px;align-items:end;gap:12px;
+ margin:0;padding:16px;background:var(--ng-surface);border:1px solid var(--ng-line);border-radius:18px;
 }
-#media-ai-user #mai-pipeline-logs>.mai-actions {grid-template-columns:1fr 1fr 1.5fr auto}
-#media-ai-user .mai-library-toolbar .mai-search {grid-column:1/5}
-#media-ai-user .mai-library-toolbar>button {grid-column:5;grid-row:1}
-#media-ai-user :is(.mai-library-toolbar,#mai-pipeline-logs>.mai-actions)>label {min-width:0;margin:0;font-size:13px;font-weight:600;line-height:1.4;gap:8px}
-#media-ai-user :is(.mai-library-toolbar,#mai-pipeline-logs>.mai-actions) :is(input,select,button) {
- min-width:0;
- width:100%;
- min-height:44px;
- margin:0;
- border-radius:12px;
- font-size:14px;
+#media-ai-user #mai-pipeline-logs>.mai-actions{grid-template-columns:minmax(155px,1fr) minmax(0,1fr) minmax(0,1.3fr) 44px;margin-bottom:20px}
+#media-ai-user #mai-user-filters{display:grid;grid-column:1/-1;grid-template-columns:repeat(5,minmax(0,1fr));align-items:end;gap:12px}
+#media-ai-user :is(.mai-library-toolbar,#mai-pipeline-logs>.mai-actions) label{
+ display:grid;gap:8px;min-width:0;margin:0;font-size:13px;font-weight:600;line-height:1.4;color:var(--ng-text);
 }
-#media-ai-user :is(.mai-library-toolbar,#mai-pipeline-logs>.mai-actions) select {
- padding-inline-end:30px;
- appearance:none;
- background-color:var(--ng-low);
+#media-ai-user .mai-library-toolbar .mai-search{grid-column:1;min-width:0;max-width:none;margin:0;align-self:stretch}
+#media-ai-user .mai-search>span{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
+#media-ai-user :is(.mai-library-toolbar,#mai-pipeline-logs>.mai-actions) :is(input,select,button){
+ box-sizing:border-box;min-width:0;width:100%;margin:0;padding:8px 12px;min-height:44px;font-size:14px;border-radius:12px;
+}
+#media-ai-user #mai-user-toggle-filters,#media-ai-user button.mai-refresh{
+ display:flex;align-items:center;justify-content:center;gap:8px;padding:8px;height:44px;min-width:44px;line-height:1.35;
+}
+#media-ai-user #mai-user-toggle-filters{padding-inline:12px}
+#media-ai-user #mai-user-toggle-filters strong{font-size:12px;padding:2px 6px;border-radius:10px;background:var(--ng-accent);color:var(--ng-on-accent)}
+#media-ai-user #mai-user-toggle-filters[aria-expanded=true]{background:var(--ng-selected);color:var(--ng-on-selected);border-color:transparent}
+#media-ai-user :is(.mai-library-toolbar,#mai-pipeline-logs>.mai-actions) select{
+ padding-inline-end:30px;appearance:none;background-color:var(--ng-low);
  background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(-45deg,transparent 50%,currentColor 50%);
- background-position:right 16px center,right 11px center;
- background-repeat:no-repeat;
- background-size:5px 5px;
+ background-position:right 16px center,right 11px center;background-repeat:no-repeat;background-size:5px 5px;
 }
-#media-ai-user .mai-library-toolbar select:has(option:checked:not([value=all])) {background-color:var(--ng-selected)}
-#media-ai-user .mai-user-file>button,#media-ai-user button.mai-folder-delete-btn,#media-ai-user button.mai-stage-delete-btn {min-height:44px}
-#media-ai-user .mai-library-summary {padding:16px;border-radius:16px;margin-bottom:16px}
-#media-ai-user .mai-library-summary-head {gap:16px}
-#media-ai-user .mai-library-trail {gap:8px}
-#media-ai-user .mai-library-summary button {margin:0;min-height:44px;padding:6px 12px}
-#media-ai-user .mai-user-folder-row {margin-bottom:12px;gap:12px;padding:12px;border-radius:16px}
-#media-ai-user .mai-user-file {margin-bottom:12px!important;padding:16px!important;gap:12px!important;border-radius:16px}
-#media-ai-user .mai-user-badges {gap:8px}
-#media-ai-user .mai-user-file>button {margin:0}
-#media-ai-user .mai-library-pagination {margin-top:16px;gap:12px}
-
-/* Confirmation, folder picker and results */
-#media-ai-user .mai-model-dialog {padding:var(--personal-panel-padding);border-radius:20px}
-#media-ai-user .mai-model-dialog>h3 {margin:0 0 16px}
-#media-ai-user .mai-model-dialog>h3[tabindex="-1"]:focus {outline:none}
-#media-ai-user .mai-model-dialog>p {margin:0 0 16px}
-#media-ai-user .mai-model-dialog .mai-actions {margin:16px 0 0;gap:8px;padding:0}
-#media-ai-user .mai-model-dialog .mai-file-delete-actions {padding-top:16px}
-#media-ai-user .mai-model-dialog .mai-actions button {min-height:44px;margin:0}
-#media-ai-user #mai-user-picker-breadcrumbs {margin:0 0 16px;gap:8px}
-#media-ai-user #mai-user-picker-breadcrumbs button {margin:0}
-#media-ai-user #mai-user-picker-message:not(:empty) {margin-top:16px}
-#media-ai-user .mai-scope-delete-options {margin:0;gap:8px}
-#media-ai-user #mai-user-result-content h4 {margin:16px 0 8px}
-#media-ai-user #mai-user-result-content p {margin:0 0 12px}
-#media-ai-user #mai-user-result-close {margin:16px 0 0}
-
-@media(max-width:1050px) {
- #media-ai-user .mai-processing-options {gap:20px}
- #media-ai-user .mai-processing-options .mai-processing-card:nth-child(-n+4) {margin-bottom:0}
- #media-ai-user .mai-library-toolbar {grid-template-columns:repeat(3,minmax(0,1fr))}
- #media-ai-user .mai-library-toolbar .mai-search {grid-column:1/-1}
- #media-ai-user .mai-library-toolbar>button {grid-area:auto}
+#media-ai-user .mai-library-toolbar select:has(option:checked:not([value=all])){background-color:var(--ng-selected);color:var(--ng-on-selected)}
+#media-ai-user .mai-library-summary{padding:0;margin:16px 0;background:none;border:0}
+#media-ai-user .mai-library-summary-head,#media-ai-user .mai-library-context-left{gap:8px}
+#media-ai-user .mai-library-context-left{flex:1 1 auto}
+#media-ai-user .mai-library-context-left>p{font-size:14px;font-weight:600;color:var(--ng-text)}
+#media-ai-user .mai-library-trail{gap:8px;width:100%;min-width:0;overflow-wrap:anywhere}
+#media-ai-user :is(.mai-library-summary,.mai-library-pagination,.mai-user-folder-row) button,#media-ai-user .mai-user-file>button{
+ margin:0;min-height:44px;padding:8px 12px;font-size:13px;border-radius:12px;
 }
+#media-ai-user .mai-library-summary button.mai-library-err-badge{background:transparent;font-weight:600;border:0;color:var(--ng-danger);padding-inline:4px;text-decoration:underline;text-underline-offset:3px}
+#media-ai-user .mai-library-context-actions{gap:8px}
+#media-ai-user #mai-user-file-list,#media-ai-user #mai-user-runs{padding:0 16px;background:var(--ng-surface);border:1px solid var(--ng-line);border-radius:18px}
+#media-ai-user :is(#mai-user-file-list,#mai-user-runs):empty{display:none}
+#media-ai-user :is(#mai-user-file-list,#mai-user-runs)>p{margin:0;padding:32px 0;text-align:center;color:var(--ng-muted)}
+#media-ai-user :is(.mai-user-folder-row,.mai-user-file){
+ min-width:0;margin:0;padding:16px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;
+ align-items:center;background:transparent;border-radius:0;border:0;
+}
+#media-ai-user :is(.mai-user-folder-row,.mai-user-file):not(:first-child){border-top:1px solid var(--ng-line)}
+#media-ai-user .mai-user-folder-row>.mai-user-folder{margin:0!important;padding:0!important;align-items:flex-start;max-width:100%;min-height:44px;gap:4px}
+#media-ai-user .mai-user-folder-row>.mai-user-folder :is(span,strong){max-width:100%;line-height:1.5;overflow-wrap:anywhere;white-space:normal;text-align:start}
+#media-ai-user .mai-user-file>a{display:flex;align-items:center;min-height:44px;font-size:14px;font-weight:650;line-height:1.45;color:var(--ng-text);overflow-wrap:anywhere}
+#media-ai-user .mai-user-file>button{grid-area:1/2;font-size:13px;background:var(--ng-selected);color:var(--ng-on-selected);border-color:transparent;font-weight:600}
+#media-ai-user .mai-user-file>button:hover:enabled{border-color:var(--ng-accent)}
+#media-ai-user .mai-user-badges{grid-column:1/-1;min-width:0}
+#media-ai-user .mai-status-list{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px}
+#media-ai-user details.mai-user-badges{display:block;margin:-6px 0;padding:0;border:0;background:transparent}
+#media-ai-user details.mai-user-badges summary{
+ display:list-item;cursor:pointer;min-height:44px;line-height:20px;padding:12px 0;
+ font-size:13px;font-weight:550;color:var(--ng-accent);list-style:revert
+}
+#media-ai-user details.mai-user-badges[open] .mai-status-list{padding-bottom:10px}
+#media-ai-user .mai-user-badges span[data-badge-state]{padding:0;line-height:1.5;border:0;border-radius:0;background:transparent;font-size:12px;color:var(--ng-muted)}
+#media-ai-user .mai-user-badges span[data-badge-state=done]::before{color:var(--ng-accent)}
+#media-ai-user .mai-user-badges span[data-badge-state=error]{color:var(--ng-danger)}
+#media-ai-user .mai-file-error{grid-column:1/-1;min-width:0;margin:0;font-size:13px;overflow-wrap:anywhere}
+#media-ai-user .mai-file-error summary{min-height:44px}
+#media-ai-user .mai-library-pagination{margin:16px 0 0;gap:12px}
+#media-ai-user .mai-user-file.mai-activity-event{grid-template-columns:auto minmax(0,1fr) auto;align-items:baseline;gap:4px 12px}
+#media-ai-user .mai-activity-event::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--ng-accent);grid-area:1/1}
+#media-ai-user .mai-activity-event.mai-activity-error::before{background:var(--ng-danger)}
+#media-ai-user .mai-activity-event>strong{grid-area:1/2;line-height:1.4;font-weight:600;font-size:14px}
+#media-ai-user .mai-activity-event>span{grid-area:1/3;white-space:nowrap;font-size:13px}
+#media-ai-user .mai-activity-event>p{grid-column:2/-1;margin:0;color:var(--ng-muted);font-size:13px;line-height:1.5;overflow-wrap:anywhere;min-width:0}
+#media-ai-user .mai-activity-event.mai-activity-error :is(strong,.mai-error-detail){color:var(--ng-danger)}
+#media-ai-user #mai-user-logs-more{display:flex;margin:16px auto 0}
+
+/* Only the dialog body scrolls. Its title and safe actions stay within reach. */
+#media-ai-user dialog.mai-model-dialog{
+ width:min(600px,calc(100vw - 32px));max-width:calc(100vw - 24px);
+ max-height:calc(100dvh - 32px - var(--mai-keyboard,0px));box-sizing:border-box;
+ padding:0;background:var(--ng-surface);color:var(--ng-text);border:1px solid var(--ng-line);
+ border-radius:22px;overflow:hidden;box-shadow:0 18px 64px #071d2130;
+}
+#media-ai-user dialog.mai-model-dialog[open]{display:flex;flex-direction:column}
+#media-ai-user .mai-model-dialog::backdrop{background:#071d2175}
+#media-ai-user .mai-model-dialog>h3{
+ margin:0;padding:20px 20px 16px;flex:none;max-height:24dvh;overflow:auto;
+ overflow-wrap:anywhere;line-height:1.3;font-size:19px;border-bottom:1px solid var(--ng-line);
+}
+#media-ai-user .mai-model-dialog>h3[tabindex="-1"]:focus{outline:none}
+#media-ai-user .mai-dialog-body{min-height:0;overflow:auto;overscroll-behavior:contain;padding:16px 20px;scroll-padding-block:12px;overflow-wrap:anywhere}
+#media-ai-user .mai-dialog-body>p{margin:0 0 12px;font-size:14px;line-height:1.6}
+#media-ai-user .mai-dialog-body>p:last-child{margin-bottom:0}
+#media-ai-user .mai-model-dialog>.mai-actions{
+ display:flex;flex:none;align-items:center;justify-content:flex-end;flex-wrap:wrap;
+ border-top:1px solid var(--ng-line);padding:12px 20px;gap:8px;margin:0;
+}
+#media-ai-user .mai-model-dialog>.mai-actions button{margin:0;width:auto;flex:0 1 auto;min-height:44px;line-height:1.35;padding:8px 16px;min-width:0;white-space:normal;border-radius:14px}
+#media-ai-user #mai-user-confirm-ok.mai-model-remove{background:var(--ng-danger);color:var(--ng-surface);border-color:transparent}
+#media-ai-user #mai-user-picker-breadcrumbs{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 12px;min-width:0}
+#media-ai-user #mai-user-picker-breadcrumbs :is(button,span){margin:0;max-width:100%;overflow-wrap:anywhere}
+#media-ai-user #mai-user-picker-breadcrumbs button{min-height:44px;font-size:13px}
+#media-ai-user #mai-user-picker-folders{display:block;max-height:none;overflow:visible;border:0;margin:0;padding:0}
+#media-ai-user #mai-user-picker-folders button{display:flex;align-items:center;justify-content:space-between;gap:12px;border:0;border-top:1px solid var(--ng-line);width:100%;min-height:52px;text-align:start;background:none;margin:0;padding:8px 4px;border-radius:0}
+#media-ai-user #mai-user-picker-folders button:hover{background:var(--ng-low)}
+#media-ai-user #mai-user-picker-folders button::after{content:'';width:8px;height:8px;flex:none;border:solid var(--ng-muted);border-width:0 2px 2px 0;margin-right:4px;transform:rotate(-45deg)}
+#media-ai-user #mai-user-picker-message:not(:empty){margin-top:16px}
+#media-ai-user .mai-scope-delete-options{margin:0;gap:0}
+#media-ai-user .mai-dialog-body .mai-scope-safe-note{background:none;border:0;color:var(--ng-muted);font-size:13px;padding:0}
+#media-ai-user .mai-scope-delete-options button.mai-scope-option{
+ display:flex;align-items:center;flex-direction:row;gap:8px;min-height:52px;
+ padding:12px 4px;border:0;border-top:1px solid var(--ng-line);border-radius:0;background:none;line-height:1.4;
+}
+#media-ai-user .mai-scope-delete-options button.mai-scope-option:enabled:hover{background:var(--ng-low)}
+#media-ai-user .mai-scope-delete-options button.mai-scope-option strong{font-size:13px;font-weight:600}
+#media-ai-user button.mai-scope-option-all:enabled strong{color:var(--ng-danger)}
+#media-ai-user .mai-scope-delete-options button.mai-scope-option>div{flex:1;min-width:0}
+#media-ai-user button.mai-scope-option em{font-size:12px;padding:0;border:0;background:none;max-width:35%;white-space:normal}
+#media-ai-user #mai-user-result-content h4{margin:16px 0 4px;font-size:15px}
+#media-ai-user #mai-user-result-content h4:first-child{margin-top:0}
+#media-ai-user #mai-user-result-content p{margin:0 0 12px}
+#media-ai-user #mai-user-result-content .mai-file-delete-actions{margin-top:16px;padding-top:16px}
+#media-ai-user .mai-file-delete-actions button{min-height:44px}
+#media-ai-user .mai-segments-details{padding:4px 12px}
+#media-ai-user .mai-segments-details summary{display:flex;align-items:center;min-height:44px}
+#media-ai-user .mai-transcript-segments{max-height:none;overflow:visible}
+#media-ai-user .mai-transcript-segments p{font-size:13px}
+@media(max-width:1000px){
+ #media-ai-user #mai-user-filters{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+
 @media(max-width:850px) {
- .mai-shell[data-area=personal][data-embedded=true] #app-navigation.mai-navigation {gap:8px}
- .mai-shell[data-area=personal][data-embedded=true] #app-navigation.mai-navigation .mai-nav-header {margin-inline-start:auto;order:1}
- .mai-shell[data-area=personal][data-embedded=true] #app-navigation.mai-navigation .mai-nav-links {order:2;gap:8px}
- .mai-shell[data-area=personal][data-embedded=true] #app-navigation.mai-navigation .mai-nav-links a {min-height:44px}
  #media-ai-user #mai-pipeline-logs>.mai-actions {grid-template-columns:repeat(2,minmax(0,1fr))}
  #media-ai-user #mai-user-faces-filters .mai-grid {grid-template-columns:minmax(0,1fr)}
 }
@@ -1086,30 +1155,71 @@
  #media-ai-user .mai-header {margin-inline:4px}
  #media-ai-user .mai-header .mai-muted {font-size:13px}
  #media-ai-user .mai-section-heading {gap:16px}
- #media-ai-user .mai-selection-bar button,#media-ai-user .mai-section-heading button,#media-ai-user #mai-user-exclusions [data-pick-folder],#media-ai-user .mai-data-section .mai-actions button {width:100%}
- #media-ai-user .mai-selected-folders>li {grid-template-columns:minmax(0,1fr);padding:12px}
+ #media-ai-user .mai-section-heading button,#media-ai-user #mai-user-exclusions [data-pick-folder] {width:100%}
+ #media-ai-user .mai-selected-folders>li {grid-template-columns:minmax(0,1fr)}
  #media-ai-user .mai-folder-actions {grid-area:auto}
  #media-ai-user .mai-folder-actions button {flex:1 1 auto;max-width:100%}
- #media-ai-user .mai-library-context-actions,#media-ai-user .mai-library-context-actions button,#media-ai-user .mai-user-folder-row button.mai-folder-delete-btn {width:100%}
  #media-ai-user .mai-folder-stages .mai-check {padding:6px 10px;gap:6px;font-size:13px;flex:1 1 124px}
  #media-ai-user details.mai-selection-section>summary {grid-template-columns:auto minmax(0,1fr) auto;gap:3px 10px}
  #media-ai-user .mai-selection-section>summary small {grid-area:2/2;max-width:none}
  #media-ai-user .mai-selection-section>summary .mai-panel-icon {grid-row:1/3}
  #media-ai-user .mai-selection-section>summary::after {grid-area:1/3/3}
- #media-ai-user .mai-library-toolbar {grid-template-columns:repeat(2,minmax(0,1fr))}
  #media-ai-user :is(.mai-library-toolbar,#mai-pipeline-logs>.mai-actions) :is(input,select) {font-size:16px}
  #media-ai-user .mai-bottom-savebar {flex-direction:column;align-items:stretch;gap:8px;padding:10px}
  #media-ai-user #mai-user-selection-hint {font-size:13px;text-align:center;line-height:1.4;max-height:16dvh}
  #media-ai-user .mai-save-actions {margin:0}
  #media-ai-user .mai-save-actions button {flex:1;min-width:0;padding:8px}
 }
-@media(max-width:500px) {
- #media-ai-user .mai-processing-card>h3 {grid-template-columns:auto minmax(0,1fr);gap:4px 10px}
- #media-ai-user .mai-processing-card>h3 .mai-panel-icon {grid-row:1/3}
- #media-ai-user .mai-processing-card>h3[data-state-label]::after {grid-area:2/2;justify-self:start;max-width:none}
- #media-ai-user .mai-library-toolbar,#media-ai-user #mai-pipeline-logs>.mai-actions {grid-template-columns:minmax(0,1fr)}
-}
 @media(max-width:360px) {
- .mai-shell[data-area=personal][data-embedded=true] #app-navigation.mai-navigation:has(.mai-gallery-link+.mai-gallery-link) :is(.mai-gallery-link,#mai-nav-toggle) {padding-inline:7px;gap:4px}
- .mai-shell[data-area=personal][data-embedded=true] #app-navigation.mai-navigation .mai-gallery-link svg {display:none}
 }
+@media(max-width:760px){
+ #media-ai-user #mai-user-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #media-ai-user #mai-library .mai-library-toolbar{padding:0;border:0;background:transparent;gap:8px}
+ #media-ai-user #mai-user-toggle-filters{padding-inline:8px}
+ #media-ai-user #mai-user-toggle-filters>span{display:none}
+ #media-ai-user #mai-user-filters{padding:12px;background:var(--ng-surface);border:1px solid var(--ng-line);border-radius:16px}
+ #media-ai-user #mai-pipeline-logs>.mai-actions{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;padding:12px}
+ #media-ai-user #mai-pipeline-logs>.mai-actions label:last-of-type{grid-column:1/-1;grid-row:2;padding-inline-end:52px}
+ #media-ai-user #mai-pipeline-logs>.mai-actions button{grid-area:2/2;justify-self:end;width:44px}
+ #media-ai-user .mai-library-summary-head{gap:8px}
+ #media-ai-user .mai-library-context-actions{gap:8px}
+ #media-ai-user .mai-library-context-actions button{padding-inline:10px}
+ #media-ai-user .mai-library-summary{margin:12px 0}
+ #media-ai-user .mai-user-folder-row>.mai-user-folder{flex:auto}
+ #media-ai-user .mai-user-folder-row{grid-template-columns:minmax(0,1fr)}
+ #media-ai-user .mai-user-folder-row .mai-folder-delete-btn{justify-self:start}
+ #media-ai-user :is(.mai-user-file,.mai-user-folder-row){gap:8px;padding:12px 0}
+ #media-ai-user .mai-user-file>button{padding-inline:8px;max-width:38vw}
+ #media-ai-user .mai-status-list{gap:4px 12px}
+ #media-ai-user :is(.mai-user-file,.mai-user-file.mai-activity-event)>strong{font-size:13px}
+ #media-ai-user .mai-user-file.mai-activity-event{gap:4px 8px}
+ #media-ai-user .mai-activity-event>span{font-size:12px}
+}
+@media(max-width:500px){
+ #media-ai-user .mai-model-dialog>h3{font-size:17px;padding:16px}
+ #media-ai-user .mai-dialog-body{padding:12px 16px}
+ #media-ai-user .mai-model-dialog>.mai-actions{padding:12px;flex-wrap:nowrap}
+ #media-ai-user .mai-model-dialog>.mai-actions button{flex:1 1 0;font-size:13px;padding:8px 10px}
+ #media-ai-user .mai-model-dialog>.mai-actions button:first-child:not(:only-child){flex:0 0 auto;min-width:96px;max-width:42%}
+ #media-ai-user .mai-model-dialog>.mai-actions button:only-child{width:100%}
+ #media-ai-user .mai-library-context-left{flex:1 1 100%;gap:4px 12px}
+ #media-ai-user #mai-user-file-list,#media-ai-user #mai-user-runs{padding-inline:12px}
+}
+@media(max-width:379px){
+ #media-ai-user #mai-pipeline-logs>.mai-actions{grid-template-columns:minmax(0,1fr)}
+ #media-ai-user #mai-pipeline-logs>.mai-actions label:last-of-type{grid-row:3}
+ #media-ai-user #mai-pipeline-logs>.mai-actions button{grid-area:3/1}
+}
+@media(max-width:359px){
+ #media-ai-user .mai-task-toggle .mai-panel-icon{display:none}
+ #media-ai-user .mai-processing-card .mai-task-toggle,#media-ai-user .mai-task-meta{padding-inline-start:0}
+ #media-ai-user #mai-user-filters{grid-template-columns:minmax(0,1fr)}
+ #media-ai-user .mai-selection-bar .mai-panel-icon{display:none}
+}
+@media(max-height:520px){
+ #media-ai-user dialog.mai-model-dialog{max-height:calc(100dvh - 16px);border-radius:16px}
+ #media-ai-user .mai-model-dialog>h3{font-size:17px;padding:12px 16px}
+ #media-ai-user .mai-model-dialog>.mai-actions{flex-wrap:nowrap;padding:8px 16px}
+ #media-ai-user .mai-model-dialog>.mai-actions button:first-child:not(:only-child){flex:0 0 auto;min-width:96px;max-width:42%}
+}
+#app-navigation.mai-navigation .mai-nav-short{display:none}

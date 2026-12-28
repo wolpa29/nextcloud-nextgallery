@@ -1,7 +1,39 @@
 // Synthetic disposable Nextcloud only; real control endpoints, simulated inference status.
 import assert from 'node:assert/strict';
+import {fileURLToPath} from 'node:url';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {execFileSync,spawn} from 'node:child_process';
+// Also exercised with mocked API responses in ai-personal-layout.test.mjs.
+export async function assertPipelineRows(page,check){
+ const rows=await page.locator('#mai-pipeline-status .mai-processing-card').evaluateAll(cards=>cards.map(card=>{
+  const bounds=card.getBoundingClientRect(),toggle=card.querySelector('.mai-task-toggle'),
+   action=card.querySelector('.mai-pipeline-controls button:not([hidden])'),
+   progress=card.querySelector(':scope > [role=status]'),run=card.querySelector('.mai-run-surface');
+  const inside=el=>{
+   const rect=el.getBoundingClientRect();
+   return rect.left>=bounds.left-1&&rect.right<=bounds.right+1&&rect.top>=bounds.top-1&&rect.bottom<=bounds.bottom+1;
+  };
+  return {
+   task:card.dataset.task,top:bounds.top,bottom:bounds.bottom,overflow:card.scrollWidth-card.clientWidth,
+   right:action?.getBoundingClientRect().right,progress:progress?.getBoundingClientRect().left,
+   header:toggle?.getBoundingClientRect().left,run:run?.getBoundingClientRect().left,
+   contained:[toggle,action,progress,run].every(el=>el&&inside(el)),
+   usable:[toggle,action].every(el=>el&&el.getBoundingClientRect().height>=44&&el.scrollWidth<=el.clientWidth+1)
+  };
+ }));
+ check(rows.map(row=>row.task).join(',')==='descriptions,ocr,embeddings,faces,audio','All five processing rows are present in order');
+ for(const [index,row] of rows.entries()){
+  check(row.contained&&row.usable&&row.overflow<=1,row.task+' controls fit and are touch accessible');
+  check(!index||row.top>=rows[index-1].bottom-1,row.task+' has a separate row');
+  for(const key of ['header','right','progress','run']){
+   check(Math.abs(row[key]-rows[0][key])<2,row.task+' is aligned at '+key);
+  }
+ }
+}
+
+if(process.argv[1]===fileURLToPath(import.meta.url))await runIntegration();
+
+async function runIntegration(){
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const name='nextgallery-merge-fresh35',out='artifacts/independent-pipelines-ui';await mkdir(out,{recursive:true});
 execFileSync('docker',['exec',name,'test','-f','/test-output/ISOLATED_SYNTHETIC_TEST']);
@@ -24,7 +56,12 @@ try{
   await Promise.all([page.waitForResponse(r=>r.url().endsWith('/ai/account/control')&&r.request().method()==='POST'),page.locator('[data-start=ocr]').click()]);snapshot=await status();check(snapshot.pipelines.ocr.control.requested&&snapshot.pipelines.descriptions.control.requested,'OCR start blocked or replaced description request');
  }finally{gate.stdin.end('release\n');await new Promise(resolve=>gate.once('exit',resolve));}
  seed({descriptions:'running',ocr:'running',embeddings:'running'});await page.reload();await page.locator('#mai-current').getByText('Synthetic/descriptions.png').waitFor();await page.locator('#mai-embedding-current').getByText('Synthetic/embeddings.png').waitFor();await page.locator('#mai-ocr-current').getByText('Synthetic/ocr.png').waitFor();
- for(const width of [1360,1100,390,320]){await page.setViewportSize({width,height:1000});await page.screenshot({path:out+'/both-running-'+width+'.png',fullPage:true});check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Concurrent cards overflow at '+width);if(width>=1100){const rows=await page.locator('.mai-processing-card').evaluateAll(cards=>cards.map(card=>({start:card.querySelector('.mai-pipeline-controls').getBoundingClientRect().top,run:card.querySelector('.mai-run-surface h4').getBoundingClientRect().top})));for(const [a,b] of [[0,1],[2,3]].filter(([a,b])=>rows[a]&&rows[b])){check(Math.abs(rows[a].start-rows[b].start)<2,'Start buttons misaligned');check(Math.abs(rows[a].run-rows[b].run)<2,'Current run headings misaligned');}}}
+ for(const width of [1360,1100,390,320]){
+  await page.setViewportSize({width,height:1000});
+  await page.screenshot({path:out+'/both-running-'+width+'.png',fullPage:true});
+  check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Concurrent rows overflow at '+width);
+  await assertPipelineRows(page,check);
+ }
  const [pauseResponse]=await Promise.all([page.waitForResponse(r=>r.url().endsWith('/ai/account/control')&&r.request().method()==='POST'),page.locator('[data-user-action=pause][data-kind=embeddings]').click()]);check(pauseResponse.status()===200,'Embedding pause API rejected');value=await status();check(value.pipelines.embeddings.control.paused&&!value.pipelines.descriptions.control.paused&&!value.pipelines.ocr.control.paused,'User embedding pause affected descriptions');
  seed({descriptions:'running',ocr:'running'});const {page:admin,context:adminContext}=await login('synthetic-admin','SyntheticAdminOnly2026');await admin.goto(base+'/');await admin.waitForFunction(()=>document.querySelector('#mai-form [data-save-status]')?.textContent==='Gespeichert');const wizard=admin.locator('#firstrunwizard[role=dialog]');if(await wizard.isVisible())await wizard.getByRole('button',{name:/close|schließen/i}).first().click();
  await admin.locator('#mai-processing-admin>summary').click();await admin.locator('[data-admin-pipeline=embeddings] [data-processing-action=pause_all]').click();await admin.locator('#mai-model-confirm').waitFor();await admin.locator('#mai-model-confirm-ok').click();await admin.locator('[data-admin-pipeline=embeddings] [data-processing-action=allow_runs]').waitFor();
@@ -38,4 +75,5 @@ try{
  for(const hash of ['mai-library','mai-pipeline-settings','mai-pipeline-logs']){await page.goto(base+'/ai#'+hash);await page.waitForTimeout(350);check(await page.locator('#'+hash).isVisible(),'Personal menu hidden: '+hash);check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Menu overflow: '+hash);}
  await page.goto(base+'/ai#mai-library');await page.locator('#mai-user-ocr-filter').selectOption('done');await page.locator('.mai-user-badges').first().waitFor();check((await page.locator('.mai-user-badges').first().textContent()).includes('Texterkennung abgeschlossen'),'OCR file badge missing');
  check(errors.length===0,'Browser errors: '+errors.join(', '));await writeFile(out+'/result.json',JSON.stringify({checks,errors,synthetic_only:true,real_control_endpoints:true,simulated_inference_status:true},null,2));console.log(JSON.stringify({checks,errors}));
-}finally{seed();await browser.close();}
+}finally{try{seed();}finally{await browser.close();}}
+}

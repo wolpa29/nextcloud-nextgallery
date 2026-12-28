@@ -17,7 +17,7 @@ Die Galerie funktioniert ohne KI. Wenn du die optionalen Funktionen einrichtest,
 Installiere **NextGallery Server** unter **Apps** in deiner Nextcloud. Öffne die Galerie und wähle deine Ordner aus.
 
 **Auch auf Android.** Mit [NextGallery auf Google Play](https://play.google.com/store/apps/details?id=at.wolpa.chronik) kannst du deine Nextcloud-Fotos und -Videos auch auf dem Handy ansehen.]]></description>
- <version>0.4.53</version><licence>AGPL-3.0-or-later</licence><author>Paul Wolfmajer</author><namespace>Nextgallery</namespace>
+ <version>0.4.54</version><licence>AGPL-3.0-or-later</licence><author>Paul Wolfmajer</author><namespace>Nextgallery</namespace>
  <documentation>
   <user>https://github.com/wolpa29/nextcloud-nextgallery#quick-tour</user>
   <admin>https://github.com/wolpa29/nextcloud-nextgallery/blob/main/docs/ADMINISTRATION.md</admin>

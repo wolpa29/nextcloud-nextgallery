@@ -1,5 +1,13 @@
 # Version history
 
+## 0.4.54 — 2026-12-28
+
+- The gallery puts more photos on screen and offers a calendar for jumping to a day in large collections. Search adds examples and a clear way back. The map can fit all locations in view and opens previews with the file name and date.
+- Swipe between photos, zoom and pan in the viewer. File information, descriptions, recognised text and video transcript timestamps are available in the details panel.
+- Correcting People assignments keeps the selected photo in view on small screens. Sharing controls wait for the current sharing status.
+- Personal processing has direct access to the overview, files, folders and activity in the gallery. The five processing tasks show progress and actions together. Expand a file to see each step, with errors immediately visible.
+- Gallery settings, offline storage, folder selection and dialogs have updated layouts for phones and desktops. The editor asks before discarding an unsaved gallery draft.
+
 ## 0.4.53 — 2026-12-28
 
 - Server settings group related services and show their status at a glance. When image analysis and OCR use the same connection and return matching results, one expandable check shows the model details for both.

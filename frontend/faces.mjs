@@ -488,6 +488,7 @@ export function createPeopleController({
 
     if (emptyState) emptyState.hidden = true;
 
+    const showNames = subjects.some(subject => typeof subject.label === 'string' && subject.label.trim());
     for (const subject of subjects) {
       const card = document.createElement('button');
       card.type = 'button';
@@ -576,10 +577,10 @@ export function createPeopleController({
 
       card.append(thumbWrap);
 
-      if (hasName) {
+      if (showNames) {
         const nameLabel = document.createElement('strong');
-        nameLabel.className = 'ch-person-name';
-        nameLabel.textContent = subject.label.trim();
+        nameLabel.className = hasName ? 'ch-person-name' : 'ch-person-name ch-no-name';
+        nameLabel.textContent = hasName ? subject.label.trim() : tr('Ohne Namen');
         card.append(nameLabel);
       }
 
@@ -588,8 +589,9 @@ export function createPeopleController({
       countLabel.textContent = countStr;
       card.append(countLabel);
       const badges = [...thumbWrap.querySelectorAll('.ch-person-badge')].map(badge => badge.textContent);
-      const visibleName = [...badges, hasName ? subject.label.trim() : '', countStr].join('');
-      card.setAttribute('aria-label', (hasName ? '' : subjectDisplayName(subject) + ' · ') + visibleName);
+      const nameText = hasName ? subject.label.trim() : showNames ? tr('Ohne Namen') : '';
+      const visibleName = [...badges, nameText, countStr].join('');
+      card.setAttribute('aria-label', (showNames ? '' : subjectDisplayName(subject) + ' · ') + visibleName);
 
       card.onclick = (event) => {
         if (selectMode && event?.shiftKey) selectSubjectRange(subject);
@@ -1141,7 +1143,11 @@ export function createPeopleController({
         if (e.shiftKey) selectMediaRange(item);
         else toggleSelectMedia(item);
       };
-      tile.append(check);
+      check.id = 'ch-media-pick-' + item.id;
+      const target = document.createElement('label');
+      target.className = 'ch-media-pick';
+      target.htmlFor = check.id;
+      tile.append(check, target);
 
       const img = document.createElement('img');
       img.alt = item.name || '';
@@ -1267,6 +1273,10 @@ export function createPeopleController({
     mediaAnchorId = item.id;
     updateSelectionBar();
     renderSubjectMedia();
+    // Opening the toolbar must not push the selected photo below the mobile viewport.
+    if (selectedDetections.size === 1 && selectedDetections.has(item.id)) {
+      $('ch-people-media-grid')?.querySelector('.is-selected')?.scrollIntoView?.({block:'nearest'});
+    }
   }
 
   // Shift+click: select every loaded photo between the anchor and this one, like a file manager.
@@ -1896,8 +1906,10 @@ export function createPeopleController({
     }
   }
 
-  // Shared Sorting Dialog (#ch-people-share-dialog)
+  // A slow sharing-status response must not re-enable a control for a different gallery.
+  let shareRequest = 0;
   async function openShareSortingDialog() {
+    const request = ++shareRequest;
     const dialog = $d('ch-people-share-dialog');
     const toggle = $d('ch-people-share-toggle');
     const statusEl = $d('ch-people-share-status');
@@ -1906,6 +1918,13 @@ export function createPeopleController({
     if (!dialog) return;
 
     if (closeBtn) closeBtn.onclick = () => dialog.close();
+    if (toggle) {
+      toggle.disabled = true;
+      toggle.checked = false;
+      toggle.indeterminate = true;
+    }
+    const sharingStatus = $d('ch-people-sharing-status') || statusEl;
+    if (sharingStatus) sharingStatus.textContent = '';
     if (statusEl) statusEl.textContent = tr('Lade Freigabestatus …');
     if (listEl) listEl.replaceChildren();
     dialog.showModal();
@@ -1914,8 +1933,11 @@ export function createPeopleController({
       try {
         const q = new URLSearchParams({ gallery: getGallery() });
         const data = await api('subjects/shared-sorting?' + q.toString());
+        if (request !== shareRequest) return;
         if (toggle) {
           toggle.checked = Boolean(data?.sharing_enabled);
+          toggle.indeterminate = false;
+          toggle.disabled = false;
         }
         const available = Array.isArray(data?.available) ? data.available : [];
         if (listEl) listEl.replaceChildren();
@@ -1990,7 +2012,7 @@ export function createPeopleController({
           }
         }
       } catch (err) {
-        if (statusEl) statusEl.textContent = err.message || tr('Freigabestatus konnte nicht geladen werden.');
+        if (request === shareRequest && statusEl) statusEl.textContent = err.message || tr('Freigabestatus konnte nicht geladen werden.');
       }
     }
 
@@ -2002,16 +2024,19 @@ export function createPeopleController({
             method: 'POST',
             body: JSON.stringify({ mode: 'share', enabled: toggle.checked })
           });
-          if (statusEl) {
-            statusEl.textContent = res?.sharing_enabled
+          if (request !== shareRequest) return;
+          toggle.checked = Boolean(res?.sharing_enabled);
+          if (sharingStatus) {
+            sharingStatus.textContent = res?.sharing_enabled
               ? tr('Deine Personensortierung ist jetzt für Mitbenutzer gemeinsamer Ordner freigegeben.')
               : tr('Freigabe deiner Personensortierung wurde beendet.');
           }
         } catch (err) {
+          if (request !== shareRequest) return;
           toggle.checked = !toggle.checked;
-          if (statusEl) statusEl.textContent = err.message || tr('Einstellung konnte nicht gespeichert werden.');
+          if (sharingStatus) sharingStatus.textContent = err.message || tr('Einstellung konnte nicht gespeichert werden.');
         } finally {
-          toggle.disabled = false;
+          if (request === shareRequest) toggle.disabled = false;
         }
       };
     }

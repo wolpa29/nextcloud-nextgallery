@@ -17,10 +17,10 @@ if(!$admin)$areas=array_values(array_filter($areas,fn($area)=>!in_array($area[0]
   <div class="mai-nav-header"><a href="#mai-pipeline-status" class="mai-nav-brand"><span class="mai-brand-mark" style="width:30px;height:30px" aria-hidden="true"></span><span class="mai-brand-copy">NextGallery<small><?php p($admin?'Administration':'Meine KI-Daten'); ?></small></span></a><button type="button" id="mai-nav-toggle" aria-expanded="false" aria-controls="mai-navigation-list">Bereiche</button></div>
   <a class="mai-gallery-link" href="<?php p($_['galleryUrl']); ?>">← Galerie</a>
   <?php if($admin): ?><a class="mai-gallery-link" href="<?php p($_['accountUrl']); ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19v-7m6 7V5m6 14V9m5 10H2"/></svg>Meine Verarbeitung</a><?php endif; ?>
-  <?php if(!empty($_['adminUrl'])): ?><a class="mai-gallery-link" href="<?php p($_['adminUrl']); ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h6m4 0h6M4 17h10m4 0h2"/><circle cx="12" cy="7" r="2"/><circle cx="16" cy="17" r="2"/></svg>Administration</a><?php endif; ?>
+  <?php if(!empty($_['adminUrl'])): ?><a class="mai-gallery-link mai-admin-link" title="Administration" href="<?php p($_['adminUrl']); ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h6m4 0h6M4 17h10m4 0h2"/><circle cx="12" cy="7" r="2"/><circle cx="16" cy="17" r="2"/></svg><span>Administration</span></a><?php endif; ?>
   <ul id="mai-navigation-list" class="mai-nav-links">
 <?php foreach ($areas as [$id, $label, $icon]): ?>
-   <li><a href="#<?php p($id); ?>" data-nav-target="<?php p($id); ?>"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><?php echo $icon; ?></svg><span><?php p($label); ?></span></a></li>
+   <li><a href="#<?php p($id); ?>" data-nav-target="<?php p($id); ?>"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><?php echo $icon; ?></svg><?php if($id==='mai-pipeline-settings'): ?><span class="mai-nav-full"><?php p($label); ?></span><span class="mai-nav-short">Ordner</span><?php else: ?><span><?php p($label); ?></span><?php endif; ?></a></li>
 <?php endforeach; ?>
   </ul>
   <div class="mai-nav-footer"><span id="mai-nav-status" class="mai-status-dot">Verbinde …</span></div>
