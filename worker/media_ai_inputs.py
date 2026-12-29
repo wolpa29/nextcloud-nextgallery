@@ -108,7 +108,8 @@ def command(args, timeout=120, output=None, should_stop=None):
 
 
 # Exclude playlist demuxers and network protocols; only the private local input.
-INPUT_OPTIONS = ['-protocol_whitelist', 'file,pipe', '-format_whitelist', 'mov,matroska,webm,avi,mpegts,mpeg,flv,ogg']
+# Let FFmpeg derive missing presentation times from decode timestamps (MPEG-PS).
+INPUT_OPTIONS = ['-fflags', '+genpts', '-protocol_whitelist', 'file,pipe', '-format_whitelist', 'mov,matroska,webm,avi,mpegts,mpeg,flv,ogg,asf']
 VIDEO_SAMPLING_REVISION = 'video-endpoints-nearest-v2'
 
 

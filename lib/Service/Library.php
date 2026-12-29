@@ -121,13 +121,28 @@ class Library {
  public function file(string $uid,int $id):File {
   $home=$this->userFolderCache[$uid]??=$this->root->getUserFolder($uid);$p=$this->indexSettings($uid);
   foreach ($home->getById($id) as $node) {
-   if ($node instanceof File && $node->isReadable() && $this->inRoots('/'.ltrim($home->getRelativePath($node->getPath()),'/'),$p['roots']) && $this->kind($node->getMimeType())) return $node;
+   if ($node instanceof File && $node->isReadable() && $this->inRoots('/'.ltrim($home->getRelativePath($node->getPath()),'/'),$p['roots']) && self::kind($node->getMimeType(),$node->getName())) return $node;
   }
   throw new \OCP\Files\NotFoundException('Medium nicht verfügbar.');
  }
- private function kind(string $mime):?string {
+ /** One allowlist for the catalog, previews and original files. */
+ private static function kind(string $mime,string $name):?string {
   if (in_array($mime,['image/jpeg','image/png','image/webp','image/gif','image/avif','image/heic','image/heif','image/tiff','image/bmp'],true)) return 'image';
-  return in_array($mime,['video/mp4','video/quicktime','video/webm','video/x-matroska','video/3gpp','video/x-msvideo'],true)?'video':null;
+  if (!in_array(strtolower($mime),[
+   'video/mp4','video/x-m4v','video/m4v','video/quicktime','video/3gpp','video/3gpp2',
+   'video/webm','video/x-matroska','video/matroska',
+   'video/x-msvideo','video/avi','video/msvideo','video/x-avi',
+   'video/x-ms-wmv','video/x-ms-asf',
+   'video/mpeg','video/mpg','video/x-mpeg','video/mp2t','video/mpegts','video/x-mpegts','video/vnd.dlna.mpeg-tts',
+   'video/x-flv','video/flv','video/ogg','video/x-ogm+ogg','video/x-theora+ogg',
+  ],true)) return null;
+  // Some MIME databases also label ASX playlists as video/x-ms-asf.
+  // A suffix can reject a known playlist or audio file, never admit a video.
+  $extension=strtolower(pathinfo($name,PATHINFO_EXTENSION));
+  return in_array($extension,[
+   'asx','wax','wvx','wmx','m3u','m3u8','pls','xspf','mpd','smil',
+   'wma','m4a','m4b','mka','weba','oga','opus','aac','mp3','wav','flac',
+  ],true)?null:'video';
  }
  private function extract(File $f):array {
   $raw=null;$gps=null;$width=0;$height=0;$duration=null;
@@ -143,13 +158,13 @@ class Library {
     $gps=Dates::gps($e)??$gps;$width=(int)($e['COMPUTED']['Width']??$width);$height=(int)($e['COMPUTED']['Height']??$height);
    }} finally {fclose($stream);}}
   }
-  if ($this->kind($f->getMimeType())==='video' && $f->getStorage()->isLocal() && is_executable('/usr/bin/ffprobe')) {
+  if (self::kind($f->getMimeType(),$f->getName())==='video' && $f->getStorage()->isLocal() && is_executable('/usr/bin/ffprobe')) {
    try {
     // Folder search returns jailed relative paths. Resolve the storage's real
     // cache entry before handing a local file to FFprobe.
     $entry=$f->getStorage()->getCache()->get($f->getId());
     $path=$f->getStorage()->getLocalFile($entry->getPath());
-    $proc=new Process(['/usr/bin/ffprobe','-v','error','-show_entries','format=duration:format_tags=creation_time,location,com.apple.quicktime.creationdate,com.apple.quicktime.location.ISO6709:stream=width,height','-of','json',$path]);$proc->setTimeout(3);$proc->mustRun();
+    $proc=new Process(['/usr/bin/ffprobe','-v','error','-protocol_whitelist','file','-format_whitelist','mov,matroska,webm,avi,mpegts,mpeg,flv,ogg,asf','-show_entries','format=duration:format_tags=creation_time,location,com.apple.quicktime.creationdate,com.apple.quicktime.location.ISO6709:stream=width,height','-of','json',$path]);$proc->setTimeout(3);$proc->mustRun();
     $v=json_decode($proc->getOutput(),true);$tags=$v['format']['tags']??[];
     $raw=$tags['com.apple.quicktime.creationdate']??$tags['creation_time']??$raw;$duration=isset($v['format']['duration'])?(float)$v['format']['duration']:null;
     foreach ($v['streams']??[] as $stream) if (!empty($stream['width'])) {$width=(int)$stream['width'];$height=(int)$stream['height'];break;}
@@ -181,7 +196,7 @@ class Library {
     if (!$nodes) {$s['root']++;$s['after']=0;continue;}
     foreach ($nodes as $node) {
      $s['after']++;$handled++;
-     if ($node instanceof File && $node->isReadable() && ($kind=$this->kind($node->getMimeType()))) {
+     if ($node instanceof File && $node->isReadable() && ($kind=self::kind($node->getMimeType(),$node->getName()))) {
       try {
        $path='/'.ltrim($home->getRelativePath($node->getPath()),'/');
        if (!$this->inRoots($path,$p['roots'])) continue;

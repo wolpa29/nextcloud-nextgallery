@@ -35,7 +35,7 @@ from media_ai_errors import PipelineError, ServiceUnavailable
 
 VERSION = "structured-stream-2"
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif", ".tif", ".tiff", ".bmp", ".gif", ".avif"}
-VIDEO_SUFFIXES = {".mp4", ".mov", ".m4v", ".mkv", ".webm", ".avi", ".mts", ".m2ts", ".mpg", ".mpeg", ".3gp", ".flv", ".ogv"}
+VIDEO_SUFFIXES = {".mp4", ".mov", ".m4v", ".mkv", ".webm", ".avi", ".mts", ".m2ts", ".mpg", ".mpeg", ".3gp", ".3g2", ".flv", ".ogv", ".wmv", ".asf", ".ts"}
 KINDS = {"video", "foto", "screenshot", "dokument", "meme", "grafik", "unklar"}
 DEFAULT_PROMPTS = json.loads(Path(__file__).with_name("default_prompts.json").read_text(encoding="utf-8"))
 VISION_PROMPT = DEFAULT_PROMPTS["vision"]["prompt"]

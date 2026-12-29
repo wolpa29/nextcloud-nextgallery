@@ -977,6 +977,26 @@ async function start(){
    }
   });
  }
+ function videoFallback(media,item,fullUrl){
+  // Browsers disagree about container and codec support. Only offer the
+  // fallback after the native player has actually failed for this file.
+  const failed=detailElement('div',null,'ch-video-fallback');
+  const message=detailElement('p',media.error?.code===2
+   ?tr('Das Video konnte nicht geladen werden. Prüfe deine Verbindung.')
+   :tr('Dieser Browser kann das Video nicht abspielen. Öffne das Original in einem Videoplayer.'));
+  message.setAttribute('role','status');
+  const download=detailElement('a',tr('Original herunterladen'),'ch-button');
+  download.href=fullUrl;download.download=item.name;
+  download.insertAdjacentHTML('afterbegin',icon('download'));
+  failed.append(message,download);
+  const focused=document.activeElement===media;
+  media.replaceWith(failed);
+  if(focused)download.focus({preventScroll:true});
+  // A transcript may already be visible when decoding fails during playback.
+  for(const time of $('ch-analysis-body').querySelectorAll('button.ch-analysis-segment-time')){
+   time.replaceWith(detailElement('span',time.textContent,time.className));
+  }
+ }
  async function openViewer(item,list,options={}){
   cancelPhoto?.();cancelPhoto=null;gestures.reset();
   const viewerVersion=version,own=++viewerGeneration;if($('ch-viewer-status'))$('ch-viewer-status').hidden=true;showAnalysis(item);currentItem=item;
@@ -998,7 +1018,7 @@ async function start(){
    media.setAttribute('aria-label',item.name);
    cancelPhoto=()=>{media.onerror=null;media.pause();media.removeAttribute('src');media.load();};
    media.onerror=()=>{
-    if(own===viewerGeneration)handleError(new Error(tr('Dieses Videoformat wird vom Browser nicht unterstützt. Über „Original öffnen“ kannst du es herunterladen.')));
+    if(own===viewerGeneration&&media.isConnected)videoFallback(media,item,fullUrl);
    };
    host.replaceChildren(media);
   }else{

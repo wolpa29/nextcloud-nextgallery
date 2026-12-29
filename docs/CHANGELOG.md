@@ -1,5 +1,12 @@
 # Version history
 
+## 0.4.55 — 2026-12-29
+
+- Video descriptions and image vectors can now use frames from Windows Media videos in ASF containers (.wmv and .asf) when the installed FFmpeg supports the codec.
+- MPEG videos with a missing presentation timestamp can use the decoding timestamps to retain the last frame.
+- The gallery recognises more video types, including WMV, MPEG transport streams, FLV and Ogg video. The viewer offers the original file for download when the browser cannot play it.
+- Restart the AI worker after updating. Previously failed videos can be retried in the affected processing task. No conversion of the originals is needed.
+
 ## 0.4.54 — 2026-12-28
 
 - The gallery puts more photos on screen and offers a calendar for jumping to a day in large collections. Search adds examples and a clear way back. The map can fit all locations in view and opens previews with the file name and date.

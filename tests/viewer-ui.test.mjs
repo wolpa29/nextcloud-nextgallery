@@ -100,3 +100,26 @@ test('Paging and closing cancel stale analysis and remove the previous file deta
   assert.equal(await page.locator('#ch-viewer-detail').textContent(),'');
  }finally{release();}
 });
+
+test('Unsupported video keeps the original available for direct download and allows paging',async t=>{
+ const items=[2,1].map(id=>({
+  id,name:id===2?'Urlaub 2008.wmv':'Bild.png',kind:id===2?'video':'image',etag:'synthetic',
+  path:'/Synthetic/file',date:{date:'2026-10-20',sort:'2026-10-20',period:'2026-10-20',source:'filename',precision:'day'},metadata:{}
+ }));
+ const f=await galleryFixture(t,{items,width:320,height:640});if(!f)return;
+ const {page}=f;
+ await page.route('**/original/2',route=>route.fulfill({contentType:'video/x-ms-wmv',body:'synthetic unplayable media'}));
+ await page.route('**/original/1',route=>route.fulfill(original));
+ await page.locator('.ch-tile[data-id="2"]').click();
+ const download=page.getByRole('link',{name:'Original herunterladen'});
+ await download.waitFor();
+ assert.match(await page.locator('#ch-viewer-media [role=status]').textContent(),/Videoplayer/);
+ assert.match(await page.locator('#ch-original').getAttribute('href'),/original\/2$/);
+ assert.equal(await download.getAttribute('href'),await page.locator('#ch-original').getAttribute('href'));
+ assert.equal(await download.getAttribute('download'),items[0].name);
+ await download.click({trial:true});
+ await page.locator('#ch-viewer-next').click();
+ await page.locator('#ch-viewer-media img').waitFor();
+ assert.equal(await download.count(),0);
+ assert.match(await page.locator('#ch-original').getAttribute('href'),/original\/1$/);
+});

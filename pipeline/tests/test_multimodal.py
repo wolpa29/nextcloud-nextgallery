@@ -175,6 +175,41 @@ class VideoTests(unittest.TestCase):
         self.assertIn('EINEM Video',batch.instructions);self.assertIn('Keine OCR',batch.instructions)
         self.assertEqual(self.video.read_bytes(),before)
 
+    def test_windows_media_in_asf_with_audio_and_extensionless_input(self):
+        for codec,suffix in [('wmv1','WMV'),('wmv2','asf')]:
+            with self.subTest(codec=codec):
+                video=self.root/f'scene.{suffix}'
+                subprocess.run(['ffmpeg','-nostdin','-v','error','-i',str(self.video),
+                    '-f','lavfi','-i','anullsrc=r=44100:cl=mono','-t','2',
+                    '-c:v',codec,'-threads','1','-c:a','wmav2','-f','asf',str(video)],check=True)
+                source=p.DirectorySource({'directory':str(self.root)})
+                item=next(i for i in source.inventory() if i.path==video.name)
+                self.assertTrue(p.is_video(item))
+                original=video.read_bytes()
+                staged=self.root/'input'
+                staged.write_bytes(original)
+                report={}
+                batch,_,_=prepare_video(staged,{'frame_count':10,'max_edge':128},1000000,report)
+                self.assertEqual(len(batch.images),10)
+                self.assertEqual(report['source_frame_count'],20)
+                self.assertEqual(staged.read_bytes(),original)
+
+    def test_mpeg_program_stream_retains_last_frame(self):
+        video=self.root/'scene.mpg'
+        subprocess.run(['ffmpeg','-nostdin','-v','error','-f','lavfi','-i','testsrc2=size=128x96:rate=25',
+            '-t','1','-c:v','mpeg2video','-threads','1','-f','mpeg',str(video)],check=True)
+        report={}
+        batch,_,_=prepare_video(video,{'frame_count':10,'max_edge':128},1000000,report)
+        self.assertEqual(len(batch.images),10)
+        self.assertEqual(report['frames'][-1]['source_frame_index'],24)
+        self.assertAlmostEqual(report['last_frame_seconds'],0.96,places=4)
+
+    def test_playlist_masquerading_as_wmv_is_rejected(self):
+        playlist=self.root/'playlist.wmv'
+        playlist.write_text('#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXTINF:2,\nscene.mp4\n#EXT-X-ENDLIST\n')
+        with self.assertRaises(p.PipelineError):
+            prepare_video(playlist,{},1000000,{})
+
     def test_short_valid_videos_use_every_available_frame_once(self):
         for count in [1,2,5]:
             with self.subTest(source_frames=count):
