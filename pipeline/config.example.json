@@ -49,8 +49,8 @@
     "model_max_pixels": 4194304,
     "transport": "lmstudio"
   },
-  "max_download_bytes": 67108864,
-  "max_image_pixels": 80000000,
+  "max_download_bytes": 100663296,
+  "max_image_pixels": 100000000,
   "nextcloud": {
     "enabled": false,
     "url": "https://10.1.10.186",

@@ -121,7 +121,7 @@ async function init() {
  $('mai-form').elements['embedding.family'].addEventListener('change',()=>{const family=form.elements['embedding.family'].value;form.elements['embedding.model'].value=family==='gemma2'?(form.elements['embedding.local_profile'].value==='full'?'embeddinggemma-2-full':'embeddinggemma-2'):family==='qwen3_vl'?'Qwen/Qwen3-VL-Embedding-2B':config?.embedding.family==='custom'?config.embedding.model:'';updateSaveState();});
  function reportEmbeddingValidity(){
   for(const input of $('mai-form').elements){
-   if(!input.name?.startsWith('embedding.')||input.disabled||input.checkValidity())continue;
+   if((!input.name?.startsWith('embedding.')&&!input.dataset.scale)||input.disabled||input.checkValidity())continue;
    for(let parent=input.parentElement;parent;parent=parent.parentElement)if(parent.tagName==='DETAILS')parent.open=true;
    input.reportValidity();return false;
   }
@@ -138,9 +138,18 @@ async function init() {
  };
  const workspace=window.MediaAIWorkspace.create({root,tr});
  const form=$('mai-form');
+ // Seven decimal places distinguish every byte (1 MiB = 2^20 bytes) and
+ // every pixel. Avoid long binary fractions while keeping legacy limits exact.
+ const storageInputs=[...form.querySelectorAll('input[data-scale]')];
+ const unitValue=(input,raw)=>Number((raw/Number(input.dataset.scale)).toFixed(7));
+ function configValue(input){
+  if(input.type==='checkbox')return input.checked;
+  if(input.dataset.scale)return Math.round(input.valueAsNumber*Number(input.dataset.scale));
+  return input.type==='number'?Number(input.value):input.value;
+ }
  let savedSnapshot=null,saving=false,saveError='',choosingModel=false,embeddingProbeBusy=false,modelProbeBusy=false,embeddingProbeSnapshot=null,modelProbeSnapshot=null;
  window.addEventListener('beforeunload',event=>{if(savedSnapshot!==null&&formSnapshot()!==savedSnapshot){event.preventDefault();event.returnValue='';}});
- const formSnapshot=(group='')=>JSON.stringify([...form.elements].filter(i=>i.name&&(!group||i.name.startsWith(group+'.'))&&!i.disabled&&!i.readOnly).map(i=>[i.name,i.type==='checkbox'?i.checked:i.value]));
+ const formSnapshot=(group='')=>JSON.stringify([...form.elements].filter(i=>i.name&&(!group||i.name.startsWith(group+'.'))&&!i.disabled&&!i.readOnly).map(i=>[i.name,i.dataset.scale&&i.validity.valid?configValue(i):i.type==='checkbox'?i.checked:i.value]));
  function online(kind){return lastStatus?.pipelines?.[kind]?.online??lastStatus?.online;}
  // Keep the summary legible before the panel is opened, including pending edits.
  const iconPaths={
@@ -165,6 +174,25 @@ async function init() {
  }
  for(const [selector,kind] of [['#mai-processing-admin','processing'],['#mai-advanced-settings details','storage'],['#mai-pipeline-settings','limits']]){
   decorateSummary(root.querySelector(selector+'>summary'),kind);
+ }
+ const storageSummary=root.querySelector('#mai-advanced-settings .mai-setting-label small');
+ const unitNumber=new Intl.NumberFormat(i18n.language,{maximumFractionDigits:7});
+ function updateStorageLimits(){
+  for(const field of storageInputs){
+   const {valueAsNumber:value,min,max}=field;
+   const valid=Number.isFinite(value)&&value>=Number(min)&&value<=Number(max);
+   field.setCustomValidity(valid?'':tr('Gib einen Wert zwischen {min} und {max} {unit} ein.',{
+    min:unitNumber.format(min),max:unitNumber.format(max),unit:field.dataset.unit
+   }));
+  }
+  const format=name=>{
+   const field=form.elements[name];
+   return field.validity.valid?unitNumber.format(field.valueAsNumber):'–';
+  };
+  const summary=tr('{pixels} MP · {image} MiB je Bild · {video} MiB je Video',{
+   pixels:format('max_image_pixels'),image:format('max_download_bytes'),video:format('max_video_download_bytes')
+  });
+  if(storageSummary.textContent!==summary)storageSummary.textContent=summary;
  }
  function modelLabel(kind){
   const field=name=>form.elements[name].value.trim();
@@ -192,7 +220,7 @@ async function init() {
    const [group,key]=input.name.split('.');let previous=key?config[group]?.[key]:config[group];
    if(input.dataset.defaultPrompt)previous=previous||config[group]?.['default_'+key];
    if(input.type==='checkbox')previous=Boolean(previous);
-   const value=input.type==='checkbox'?input.checked:input.type==='number'?Number(input.value):input.value;
+   const value=configValue(input);
    if(Array.isArray(previous))previous=previous.join('\n');
    if(value===(previous??''))continue;
    const kinds=group==='audio'?['audio']:group==='faces'?['faces']:group==='embedding'?['embeddings']:['ocr','ocr_enabled'].includes(group)?['ocr']:['vision','video','analysis_enabled'].includes(group)?['descriptions']:['descriptions','ocr','embeddings','faces','audio'];
@@ -203,7 +231,7 @@ async function init() {
  function settingsBlocked(){return blockedPipelines().length>0;}
  function formConfig(){
   const value=structuredClone(config);
-  for(const input of form.elements){if(!input.name||input.disabled)continue;let x=input.type==='checkbox'?input.checked:input.type==='number'?Number(input.value):input.value;const parts=input.name.split('.');if(['folders','exclude_folders'].includes(input.name))x=input.value.split('\n').map(x=>x.trim()).filter(Boolean);if(input.dataset.defaultPrompt&&x===config[parts[0]]['default_'+parts[1]])x='';if(parts.length===2){if(!value[parts[0]])value[parts[0]]={};value[parts[0]][parts[1]]=x;}else value[parts[0]]=x;}
+  for(const input of form.elements){if(!input.name||input.disabled)continue;let x=configValue(input);const parts=input.name.split('.');if(['folders','exclude_folders'].includes(input.name))x=input.value.split('\n').map(x=>x.trim()).filter(Boolean);if(input.dataset.defaultPrompt&&x===config[parts[0]]['default_'+parts[1]])x='';if(parts.length===2){if(!value[parts[0]])value[parts[0]]={};value[parts[0]][parts[1]]=x;}else value[parts[0]]=x;}
   if(form.elements['faces.cosine_threshold'])value.faces.cosine_threshold=Number(form.elements['faces.cosine_threshold'].value);
   return value;
  }
@@ -232,7 +260,7 @@ async function init() {
   }
  }
  function updateSaveState(){
-  processingExplanation();validateConnections();
+  processingExplanation();validateConnections();updateStorageLimits();
   for(const [kind,{input,badge,subtitle}] of summaries){
    const label=config?modelLabel(kind):'';
    if(subtitle.textContent!==label)subtitle.textContent=label;
@@ -285,7 +313,7 @@ async function init() {
  }
  root.querySelectorAll('[data-show-processing]').forEach(button=>button.onclick=()=>{workspace.show('settings');$('mai-processing-admin').open=true;$('mai-processing-admin').scrollIntoView({behavior:'smooth',block:'start'});});
  for(const event of ['input','change'])form.addEventListener(event,e=>{if(e.target.name){saveError='';updateSaveState();}});
- function loadForm(){if(!config.audio)config.audio={enabled:false,model:'small',language:'',device:'cpu',compute_type:'int8',cpu_threads:4,timeout_seconds:3600};if(!config.faces)config.faces={enabled:false,cosine_threshold:0.55,detection_threshold:0.9,min_face_size:32,min_group_size:3,max_edge:2048};for(const input of form.elements){if(!input.name)continue;const parts=input.name.split('.');let v=parts.length===2?config[parts[0]]?.[parts[1]]:config[parts[0]];if(input.dataset.defaultPrompt)v=v||config[parts[0]]['default_'+parts[1]];if(input.type==='checkbox')input.checked=Boolean(v);else if(Array.isArray(v))input.value=v.join('\n');else input.value=v??'';} form.querySelectorAll('[data-image-edge]').forEach(i=>i.dispatchEvent(new Event('input')));const allowed=config.can_configure_models;form.elements.user_id.readOnly=true; $('mai-model-settings').querySelectorAll('input,select,button').forEach(i=>i.disabled=!allowed);$('mai-model-settings').querySelectorAll('textarea').forEach(i=>{i.readOnly=!allowed;i.dispatchEvent(new Event('input'));});root.querySelectorAll('#mai-embedding-settings input,#mai-embedding-settings select,[data-model-admin]').forEach(i=>i.disabled=!allowed);root.querySelectorAll('#mai-faces-settings input,#mai-faces-settings select,button[data-faces-install],#mai-audio-settings input,#mai-audio-settings select').forEach(i=>i.disabled=!allowed);processingExplanation(); savedSnapshot=formSnapshot();saveError='';updateSaveState(); }
+ function loadForm(){if(!config.audio)config.audio={enabled:false,model:'small',language:'',device:'cpu',compute_type:'int8',cpu_threads:4,timeout_seconds:3600};if(!config.faces)config.faces={enabled:false,cosine_threshold:0.55,detection_threshold:0.9,min_face_size:32,min_group_size:3,max_edge:2048};for(const input of form.elements){if(!input.name)continue;const parts=input.name.split('.');let v=parts.length===2?config[parts[0]]?.[parts[1]]:config[parts[0]];if(input.dataset.defaultPrompt)v=v||config[parts[0]]['default_'+parts[1]];if(input.dataset.scale&&v!=null)input.value=unitValue(input,v);else if(input.type==='checkbox')input.checked=Boolean(v);else if(Array.isArray(v))input.value=v.join('\n');else input.value=v??'';} form.querySelectorAll('[data-image-edge]').forEach(i=>i.dispatchEvent(new Event('input')));const allowed=config.can_configure_models;form.elements.user_id.readOnly=true; $('mai-model-settings').querySelectorAll('input,select,button').forEach(i=>i.disabled=!allowed);$('mai-model-settings').querySelectorAll('textarea').forEach(i=>{i.readOnly=!allowed;i.dispatchEvent(new Event('input'));});root.querySelectorAll('#mai-embedding-settings input,#mai-embedding-settings select,[data-model-admin]').forEach(i=>i.disabled=!allowed);root.querySelectorAll('#mai-faces-settings input,#mai-faces-settings select,button[data-faces-install],#mai-audio-settings input,#mai-audio-settings select').forEach(i=>i.disabled=!allowed);processingExplanation();updateStorageLimits();savedSnapshot=formSnapshot();saveError='';updateSaveState(); }
  let feedbackTimer;
  function saveFeedback(text){
   const note=$('mai-save-feedback');

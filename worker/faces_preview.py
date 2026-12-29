@@ -20,7 +20,7 @@ try:
 except ImportError:
     pass
 
-MAX_IMAGE_PIXELS = 80_000_000
+MAX_IMAGE_PIXELS = 100_000_000
 MAX_OUTPUT_SIZE = 1024
 
 
@@ -29,6 +29,7 @@ def crop_face(
     bbox: list[float] | tuple[float, ...],
     size: int = 256,
     padding: float = 0.15,
+    max_pixels: int | None = None,
 ) -> bytes:
     """Crop face using normalized oriented bbox [x, y, w, h] (0..1 floats).
 
@@ -56,16 +57,31 @@ def crop_face(
     raw_im = None
     trans_im = None
     try:
-        if isinstance(image_source, (str, Path)):
-            raw_im = Image.open(image_source)
-        elif isinstance(image_source, (bytes, bytearray)):
-            raw_im = Image.open(io.BytesIO(image_source))
-        else:
+        if max_pixels is None:
+            max_pixels = MAX_IMAGE_PIXELS
+        if type(max_pixels) is not int or not 1 <= max_pixels <= 200_000_000:
+            raise ValueError('Invalid source pixel guard')
+        if isinstance(image_source, (bytes, bytearray)):
+            image_source = io.BytesIO(image_source)
+        elif not isinstance(image_source, (str, Path)):
             raise TypeError('Unsupported image source')
 
-        # Check decompression bomb guard
-        if raw_im.width * raw_im.height > MAX_IMAGE_PIXELS:
+        previous_limit = Image.MAX_IMAGE_PIXELS
+        try:
+            Image.MAX_IMAGE_PIXELS = max(previous_limit or 0, max_pixels)
+            raw_im = Image.open(image_source)
+        finally:
+            Image.MAX_IMAGE_PIXELS = previous_limit
+        if raw_im.width * raw_im.height > max_pixels:
             raise ValueError('Source image exceeds pixel guard')
+
+        out_size = min(max(32, size), MAX_OUTPUT_SIZE)
+        if raw_im.format == 'JPEG' and raw_im.width * raw_im.height >= 16_000_000:
+            from media_ai_resolution import draft_jpeg
+            oriented = raw_im.size[::-1] if raw_im.getexif().get(274) in (5, 6, 7, 8) else raw_im.size
+            crop_edge = max(w * oriented[0], h * oriented[1])
+            if crop_edge > out_size:
+                draft_jpeg(raw_im, math.ceil(max(oriented) * out_size / crop_edge))
 
         # Orient image according to EXIF
         trans_im = ImageOps.exif_transpose(raw_im)
@@ -96,7 +112,6 @@ def crop_face(
         cropped = im.crop((left, top, right, bottom))
 
         # Resize keeping aspect ratio or fit into size x size
-        out_size = min(max(32, size), MAX_OUTPUT_SIZE)
         cropped.thumbnail((out_size, out_size), Image.Resampling.LANCZOS)
 
         out = io.BytesIO()
@@ -122,10 +137,11 @@ def main():
     parser.add_argument('--output', default='-', help='Output file path or - for stdout')
     parser.add_argument('--size', type=int, default=256, help='Target edge size')
     parser.add_argument('--padding', type=float, default=0.15, help='Bounding box padding ratio')
+    parser.add_argument('--max-pixels', type=int, default=MAX_IMAGE_PIXELS, help='Maximum original pixel count')
     args = parser.parse_args()
 
     coords = [float(v.strip()) for v in args.bbox.split(',')]
-    result = crop_face(args.image, coords, size=args.size, padding=args.padding)
+    result = crop_face(args.image, coords, size=args.size, padding=args.padding, max_pixels=args.max_pixels)
 
     if args.output == '-':
         sys.stdout.buffer.write(result)

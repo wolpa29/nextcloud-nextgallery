@@ -126,12 +126,25 @@ script('nextgallery','ai-i18n'); script('nextgallery','ai-workspace'); script('n
   <div id="mai-advanced-settings">
   <details class="mai-subsection mai-model"><summary>Speichergrenzen für Originaldateien</summary>
    <div class="mai-section-body">
-    <p class="mai-muted">Diese Grenzen schützen den Worker beim Laden und Decodieren. Sie bestimmen nicht die Auflösung für das Modell. Größere Originale werden als Fehler gemeldet.</p>
+    <p class="mai-muted">Die Grenzen schützen den Worker beim Laden und Decodieren. Für die Auflösung, die das Modell erhält, gelten die Einstellungen der jeweiligen Verarbeitung.</p>
+    <label>
+     <span id="mai-pixels-label">Auflösung pro Bild oder Videobild (MP)</span>
+     <input type="number" inputmode="decimal" name="max_image_pixels" data-scale="1000000" data-unit="MP" min="1" max="200" step="any" aria-labelledby="mai-pixels-label" aria-describedby="mai-pixels-hint" required>
+     <span id="mai-pixels-hint" class="mai-muted">1–200 MP · Standard 100 MP. Ein Megapixel entspricht 1.000.000 Pixeln.</span>
+    </label>
     <div class="mai-grid">
-     <label>Max. Originaldateigröße (Bytes)<input type="number" name="max_download_bytes" min="1048576" max="536870912" required></label>
-     <label>Max. Videodateigröße (Bytes)<input type="number" name="max_video_download_bytes" min="1048576" max="4294967296" required></label>
-     <label>Max. Originalpixel beim Decodieren<input type="number" name="max_image_pixels" min="1000000" max="200000000" required></label>
+     <label>
+      <span id="mai-image-size-label">Download pro Bild (MiB)</span>
+      <input type="number" inputmode="decimal" name="max_download_bytes" data-scale="1048576" data-unit="MiB" min="1" max="512" step="any" aria-labelledby="mai-image-size-label" aria-describedby="mai-image-size-hint mai-download-hint" required>
+      <span id="mai-image-size-hint" class="mai-muted">1–512 MiB · Standard 96 MiB</span>
+     </label>
+     <label>
+      <span id="mai-video-size-label">Download pro Video (MiB)</span>
+      <input type="number" inputmode="decimal" name="max_video_download_bytes" data-scale="1048576" data-unit="MiB" min="1" max="4096" step="any" aria-labelledby="mai-video-size-label" aria-describedby="mai-video-size-hint mai-download-hint" required>
+      <span id="mai-video-size-hint" class="mai-muted">1–4.096 MiB · Standard 512 MiB</span>
+     </label>
     </div>
+    <p id="mai-download-hint" class="mai-muted">1 MiB entspricht 1.048.576 Bytes. Überschreitet eine Datei eine Grenze, erscheint sie im Fehlerprotokoll.</p>
    </div>
   </details>
   </div>

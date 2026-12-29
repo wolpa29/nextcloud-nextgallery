@@ -142,6 +142,7 @@ class FacesPipelineTests(unittest.TestCase):
                 MockItem(20, 'etag-20', path='/photos/b.jpg'),
             ]
             source = MockSource(items, self.raw_image)
+            source.read = Mock(wraps=source.read)
             api = MockAPI()
             events = []
 
@@ -163,6 +164,8 @@ class FacesPipelineTests(unittest.TestCase):
             self.assertEqual(result['state'], 'finished')
             self.assertEqual(result['stats']['done'], 2)
             self.assertEqual(len(api.published), 2)
+            source.read.assert_called_with(items[-1], 96 * 1024 * 1024)
+            mock_detector.process_image.assert_called_with(self.raw_image, max_edge=2048, max_image_pixels=100_000_000)
 
             # Verify file_start and faces_processed events; file_finished is omitted to prevent double mapping
             event_names = [e[0] for e in events]
@@ -246,6 +249,7 @@ class FacesPipelineTests(unittest.TestCase):
 
             config = {'faces': {'enabled': True}, '_model_directory': str(d), '_inference_directory': str(d)}
 
+            config.update(max_image_pixels=80_000_000, max_download_bytes=64 * 1024 * 1024)
             # Local store claims done, but backend analyzed_etag is empty/stale
             store = faces.FaceStore(d / 'faces.sqlite3')
             store.set_meta('epoch', 'epoch-test-1')
@@ -257,6 +261,7 @@ class FacesPipelineTests(unittest.TestCase):
 
             items = [MockItem(10, 'etag-10', analyzed_etag='')]
             source = MockSource(items, self.raw_image)
+            source.read = Mock(wraps=source.read)
             api = MockAPI()
             mock_detector = Mock()
             mock_detector.process_image.return_value = []
@@ -267,7 +272,8 @@ class FacesPipelineTests(unittest.TestCase):
             self.assertEqual(result['state'], 'finished')
             self.assertEqual(result['stats']['done'], 1)
             # Must NOT skip: detector.process_image was called because backend is authoritative
-            mock_detector.process_image.assert_called_once()
+            source.read.assert_called_once_with(items[0], 64 * 1024 * 1024)
+            mock_detector.process_image.assert_called_once_with(self.raw_image, max_edge=2048, max_image_pixels=80_000_000)
 
     def test_persistent_errors_skipped_unless_retry_requested(self):
         with tempfile.TemporaryDirectory() as temp:

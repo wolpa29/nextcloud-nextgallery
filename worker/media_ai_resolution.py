@@ -2,6 +2,19 @@
 import math
 
 
+def draft_jpeg(image, max_edge):
+    """Decode a JPEG at a native reduced scale, retaining the entire frame.
+
+    Call after checking the original dimensions, before loading or rotating.
+    A square draft request prevents downsampling long, thin panoramas.
+    """
+    if image.format != 'JPEG' or max(image.size) < 2 * max_edge:
+        return
+    longest = max(image.size)
+    target = tuple(max(1, side * max_edge // longest) for side in image.size)
+    image.draft('RGB', target)
+
+
 def image_box(width, height, edge, pixels, grid=32):
     if type(pixels) is not int or pixels < grid * grid or edge < grid:
         raise ValueError('Invalid encoder pixel budget')
@@ -24,11 +37,11 @@ def image_box(width, height, edge, pixels, grid=32):
     return size, canvas
 
 
-def fit_image(image, edge, pixels, report=None):
+def fit_image(image, edge, pixels, report=None, *, source_size=None):
     from PIL import Image
-    source = image.size
+    source = source_size or image.size
     size, canvas = image_box(*source, edge, pixels)
-    if size != source:
+    if size != image.size:
         image = image.resize(size, Image.Resampling.LANCZOS)
     if canvas != size:
         padded = Image.new('RGB', canvas, 'white')

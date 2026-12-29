@@ -66,8 +66,16 @@ check($controller->resolve(12,'v1',true,'embeddings')->status===404);
 check($controller->image(12,'v1','embeddings')->status===404);
 check($controller->resolve(12)->data['etag']==='v1');
 $c->values['ai_settings']='{}';
-unlink($local);$file->size=100000000;
-$file->mime='image/jpeg';check($controller->image(12,'v1')->status===413);
+unlink($local);$file->mime='image/jpeg';
+foreach([96*1024*1024,64*1024*1024] as $limit){
+    if($limit===64*1024*1024)$c->values['ai_settings']=json_encode(['max_download_bytes'=>$limit]);
+    $file->size=$limit;
+    $image=$controller->image(12,'v1');
+    check($image instanceof \OCP\AppFramework\Http\StreamResponse);fclose($image->stream);
+    $file->size++;
+    check($controller->image(12,'v1')->status===413);
+}
+$c->values['ai_settings']='{}';
 $file->mime='application/pdf';try{$files->byId('paul',12);throw new \Exception('Non-media accepted');}catch(\OCP\AppFramework\OCS\OCSException $e){check(true);}
 $v=$settings->defaults();check($v['video']['frame_count']===10);check($v['ocr']['max_batch_images']===20);check($v['ocr']['tile_overlap_percent']===10);
 foreach([['video','frame_count',0],['video','frame_count',21],['video','frame_count',10.0],['ocr','tile_overlap_percent',0],['ocr','max_batch_images',65]] as [$stage,$key,$value]){$bad=$v;$bad[$stage][$key]=$value;$before=$c->values;try{$settings->save($bad);throw new \Exception('Invalid value accepted');}catch(\OCP\AppFramework\OCS\OCSBadRequestException $e){check($before===$c->values);}}

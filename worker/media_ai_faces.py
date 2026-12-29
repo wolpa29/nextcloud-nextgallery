@@ -48,13 +48,15 @@ except ImportError:
 import faces_setup
 from inference_gate import hold, InferenceCancelled
 from media_ai_errors import ServiceUnavailable
+from media_ai_resolution import draft_jpeg
 
 MODEL_SPACE = 'faces-yunet-sface-128d-v1'
 DEFAULT_COSINE_THRESHOLD = 0.55
 DEFAULT_DETECTION_THRESHOLD = 0.9
 DEFAULT_MIN_FACE_SIZE = 32
 DEFAULT_MAX_EDGE = 2048
-MAX_IMAGE_PIXELS = 80_000_000
+MAX_IMAGE_PIXELS = 100_000_000
+DEFAULT_MAX_DOWNLOAD_BYTES = 96 * 1024 * 1024
 
 DEFAULT_MIN_FACE_AREA = 0.0025  # 0.25% of image area (bbox width * height)
 DEFAULT_MIN_SHARPNESS = 45.0   # Laplacian variance of 112x112 aligned face crop
@@ -523,32 +525,45 @@ class FaceDetector:
             config='',
         )
 
-    def process_image(self, image_bytes: bytes, max_edge: int = DEFAULT_MAX_EDGE) -> list[dict]:
+    def process_image(self, image_bytes: bytes, max_edge: int = DEFAULT_MAX_EDGE,
+                      max_image_pixels: int = MAX_IMAGE_PIXELS) -> list[dict]:
         """Detect faces with multiscale (2048+640) and conservative IoU suppression."""
+        if type(max_image_pixels) is not int or not 1 <= max_image_pixels <= 200_000_000:
+            raise PipelineError('Invalid max_image_pixels')
+        target_max = min(max(int(max_edge), 640), 4096)
         raw_im = None
-        trans_im = None
+        im = None
         try:
+            # Pillow's built-in limit is below the configurable 100–200 MP
+            # range. Keep its header check enabled and local to this file.
+            previous_limit = Image.MAX_IMAGE_PIXELS
             try:
+                Image.MAX_IMAGE_PIXELS = max(previous_limit or 0, max_image_pixels)
                 raw_im = Image.open(io.BytesIO(image_bytes))
             except Exception as error:
                 raise PipelineError(f'Failed to decode image: {error}') from error
+            finally:
+                Image.MAX_IMAGE_PIXELS = previous_limit
 
-            if raw_im.width * raw_im.height > MAX_IMAGE_PIXELS:
+            if raw_im.width * raw_im.height > max_image_pixels:
                 raise PipelineError('Image exceeds max pixel guard')
 
-            trans_im = ImageOps.exif_transpose(raw_im)
-            im = trans_im if trans_im is not None else raw_im
-            if im.mode not in ('RGB', 'L'):
-                im = im.convert('RGB')
-            elif im.mode == 'L':
-                im = im.convert('RGB')
+            # Ask libjpeg to shrink before exif_transpose loads the pixels. Keep
+            # the original aspect ratio even when draft rounds up odd dimensions.
+            source_size = raw_im.size
+            if raw_im.format == 'JPEG' and raw_im.width * raw_im.height >= 16_000_000:
+                draft_jpeg(raw_im, target_max)
+            reduced = raw_im.size != source_size
+            if reduced and raw_im.getexif().get(274) in (5, 6, 7, 8):
+                source_size = source_size[::-1]
 
-            orig_w, orig_h = im.size
+            ImageOps.exif_transpose(raw_im, in_place=True)
+            im = raw_im if raw_im.mode == 'RGB' else raw_im.convert('RGB')
+            orig_w, orig_h = source_size if reduced else im.size
             if orig_w <= 0 or orig_h <= 0:
                 return []
 
             # Multiscale detection: scale 1 (max_edge up to 4096, default 2048) and scale 2 (640)
-            target_max = min(max(int(max_edge), 640), 4096)
             scales = [target_max]
             if max(orig_w, orig_h) > 640 and scales[0] > 640:
                 scales.append(640)
@@ -559,7 +574,7 @@ class FaceDetector:
                 nw = max(1, int(round(orig_w * scale)))
                 nh = max(1, int(round(orig_h * scale)))
 
-                scaled_im = im if (nw, nh) == (orig_w, orig_h) else im.resize((nw, nh), Image.Resampling.LANCZOS)
+                scaled_im = im if (nw, nh) == im.size else im.resize((nw, nh), Image.Resampling.LANCZOS)
                 bgr = cv2.cvtColor(np.array(scaled_im), cv2.COLOR_RGB2BGR)
 
                 self.detector.setInputSize((nw, nh))
@@ -574,16 +589,12 @@ class FaceDetector:
                         if fw < self.min_face_size or fh < self.min_face_size:
                             continue
 
-                        # Project to normalized coordinates [0..1] on oriented original image
-                        orig_fx = fx / scale
-                        orig_fy = fy / scale
-                        orig_fw = fw / scale
-                        orig_fh = fh / scale
-
-                        nx = max(0.0, min(1.0, orig_fx / orig_w))
-                        ny = max(0.0, min(1.0, orig_fy / orig_h))
-                        nw_norm = max(0.0, min(1.0 - nx, orig_fw / orig_w))
-                        nh_norm = max(0.0, min(1.0 - ny, orig_fh / orig_h))
+                        # Normalize against the actual rounded dimensions of the
+                        # full oriented frame used for detection at this scale.
+                        nx = max(0.0, min(1.0, fx / nw))
+                        ny = max(0.0, min(1.0, fy / nh))
+                        nw_norm = max(0.0, min(1.0 - nx, fw / nw))
+                        nh_norm = max(0.0, min(1.0 - ny, fh / nh))
 
                         if nw_norm <= 0.0 or nh_norm <= 0.0:
                             continue
@@ -594,7 +605,6 @@ class FaceDetector:
                             'face_raw': face,
                             'score': score,
                             'norm_box': norm_box,
-                            'scale': scale,
                         })
 
             if not candidates:
@@ -637,9 +647,9 @@ class FaceDetector:
 
             return results
         finally:
-            if trans_im is not None and trans_im is not raw_im:
+            if im is not None and im is not raw_im:
                 try:
-                    trans_im.close()
+                    im.close()
                 except Exception:
                     pass
             if raw_im is not None:
@@ -649,21 +659,33 @@ class FaceDetector:
                     pass
 
 
-def load_media_bytes(source, item, max_bytes: int = 64 * 1024 * 1024) -> bytes:
+def load_media_bytes(source, item, max_bytes: int = DEFAULT_MAX_DOWNLOAD_BYTES) -> bytes:
+    if type(max_bytes) is not int or max_bytes <= 0:
+        raise PipelineError('Invalid max_download_bytes')
+
+    def checked(data):
+        if len(data) > max_bytes:
+            raise PipelineError('Media exceeds configured download limit')
+        return bytes(data)
+
+    def read_path(path):
+        with Path(path).open('rb') as stream:
+            return checked(stream.read(max_bytes + 1))
+
     if hasattr(source, 'download'):
         res = source.download(item)
         if isinstance(res, (bytes, bytearray)):
-            return bytes(res)
+            return checked(res)
         if isinstance(res, (str, Path)):
-            return Path(res).read_bytes()
+            return read_path(res)
     if hasattr(source, 'read'):
-        return source.read(item, max_bytes)
+        return checked(source.read(item, max_bytes))
     if hasattr(source, 'download_to'):
         import tempfile
         with tempfile.NamedTemporaryFile() as tmp:
             tmp_path = Path(tmp.name)
             source.download_to(item, tmp_path, max_bytes)
-            return tmp_path.read_bytes()
+            return read_path(tmp_path)
     raise AttributeError('Source object has no recognized download/read method')
 
 
@@ -931,6 +953,8 @@ def run(
     det_thresh = float(faces_config.get('detection_threshold', DEFAULT_DETECTION_THRESHOLD))
     min_size = int(faces_config.get('min_face_size', DEFAULT_MIN_FACE_SIZE))
     max_edge = int(faces_config.get('max_edge', DEFAULT_MAX_EDGE))
+    max_image_pixels = config.get('max_image_pixels', MAX_IMAGE_PIXELS)
+    max_download_bytes = config.get('max_download_bytes', DEFAULT_MAX_DOWNLOAD_BYTES)
 
     faces_filters = config.get('faces_filters') or faces_config.get('filters') or {}
     filters = {
@@ -1023,10 +1047,10 @@ def run(
                 else:
                     # Cache MISS: download media and run inference
                     observe('faces_cache_miss', file_id=file_id, path=item.path)
-                    raw_bytes = load_media_bytes(source, item, max_bytes=config.get('max_download_bytes', 64 * 1024 * 1024))
+                    raw_bytes = load_media_bytes(source, item, max_bytes=max_download_bytes)
                     det = get_detector()
                     with hold(config.get('_inference_directory'), 'http://127.0.0.1:9379/v1', should_stop):
-                        detected_faces = det.process_image(raw_bytes, max_edge=max_edge)
+                        detected_faces = det.process_image(raw_bytes, max_edge=max_edge, max_image_pixels=max_image_pixels)
 
                 # Step 4: Assign stable groups with quality filtering
                 cluster_index.checkpoint()

@@ -344,8 +344,17 @@ interne Encoderauflösung nicht zurück; Ende-zu-Ende-Tests und gemessene
 Tokenzahlen belegen die aktuelle Verarbeitung, keine Garantie für jedes
 kleine Detail. Animationen bleiben auf das erste Bild beschränkt.
 
-`max_download_bytes` (64 MiB) und `max_image_pixels` (80 MP) sind unabhängige
-Lade-/Decodergrenzen. Vorhandene Metadaten bleiben bis zur vollständigen
+Bei neuen Installationen gelten für Bilder 96 MiB (`max_download_bytes`) und
+100 MP (`max_image_pixels`). Gespeicherte Werte bleiben beim Update erhalten.
+Im Adminbereich entspricht 1 MiB genau 1.048.576 Bytes und 1 MP genau
+1.000.000 Pixeln. Die Videogröße wird getrennt eingestellt.
+
+Die Personenerkennung prüft die ursprüngliche Auflösung vor dem Dekodieren.
+Große JPEGs lassen sich dann schon beim Lesen verkleinern. Nach einer Änderung
+der Grenzen können Betroffene unter „Meine Verarbeitung“ die fehlgeschlagenen
+Dateien im jeweiligen Verarbeitungsschritt erneut versuchen.
+
+Vorhandene Metadaten bleiben bis zur vollständigen
 erfolgreichen neuen Analyse gespeichert. Geänderte Modellauflösung oder
 Transport invalidiert den jeweiligen Analyse-Cache beim nächsten Start.
 

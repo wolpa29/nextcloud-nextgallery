@@ -11,6 +11,16 @@ class Crypto implements \OCP\Security\ICrypto {public function encrypt($v){retur
 $count=0;function check($value){global $count;$count++;if(!$value)throw new \Exception('check '.$count.' failed');}
 function reject(callable $f){try{$f();}catch(\OCP\AppFramework\OCS\OCSBadRequestException $e){check(true);return;}throw new \Exception('Unexpected acceptance');}
 $c=new Config();$s=new \OCA\Nextgallery\AI\Service\Settings($c,new Crypto());
+check($s->defaults()['max_download_bytes']===96*1024*1024);
+check($s->workerConfig()['max_image_pixels']===100000000);
+foreach([[67108864,80000000],[70254593,81753123],[100663296,100000000]] as [$bytes,$pixels]){
+    $cfg=$s->defaults();$cfg['max_download_bytes']=$bytes;$cfg['max_image_pixels']=$pixels;
+    $s->save($cfg);
+    check($s->publicConfig()['max_download_bytes']===$bytes);
+    check($s->publicConfig()['max_image_pixels']===$pixels);
+    check($s->workerConfig()['max_download_bytes']===$bytes);
+    check($s->workerConfig()['max_image_pixels']===$pixels);
+}
 check(!$s->verifyWorker('Bearer '));$token=$s->workerToken();check($s->verifyWorker('Bearer '.$token));check(!$s->verifyWorker('Bearer wrong'));
 foreach(['vision','ocr'] as $stage)check($s->defaults()[$stage]['max_edge']===8192);
 $v=$s->defaults();$v['vision']['api_key']='secret-test';$s->save($v);check(!str_contains(json_encode($s->publicConfig()),'secret-test'));check($s->workerConfig()['vision']['api_key']==='secret-test');

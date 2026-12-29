@@ -325,3 +325,76 @@ test('Blocked pipelines explain the reason beside the save action on small scree
  await page.locator('#mai-discard').click();
  assert.equal(calls.some(c=>c.endpoint==='config'&&c.body),false);
 });
+
+for(const [engine,language,width] of [[chromium,'en',1366],[webkit,'de',320]]){
+ test(engine.name()+' '+language+': MP and MiB limits validate, discard and save as integer pixels and bytes',async t=>{
+  const f=await fixture(t,'admin',{engine,language,width});if(!f)return;
+  const {page,config,calls}=f;
+  const section=page.locator('#mai-advanced-settings details'),bar=page.locator('#mai-savebar');
+  const field=name=>section.locator('[name="'+name+'"]');
+  const limits=[
+   ['max_image_pixels',100,200,1000000],
+   ['max_download_bytes',96,512,1048576],
+   ['max_video_download_bytes',512,4096,1048576],
+  ];
+  await section.locator('summary').click();
+  assert.match(await section.innerText(),language==='de'?/1\.048\.576 Bytes/:/1,048,576 bytes/);
+  assert.match(await section.locator('summary').innerText(),/100 MP.*96 MiB.*512 MiB/);
+  assert.ok(await section.evaluate(s=>[s,...s.querySelectorAll('label,input')].every(e=>e.scrollWidth<=e.clientWidth+1)));
+  for(const [name,initial,max,scale] of limits){
+   const input=field(name);
+   assert.equal(config[name],initial*scale);
+   assert.equal(await input.inputValue(),String(initial));
+   for(const invalid of ['','0.99',String(max+0.01)]){
+    await input.fill(invalid);
+    assert.equal(await input.evaluate(el=>el.validity.valid),false);
+    assert.match(await input.evaluate(el=>el.validationMessage),language==='de'?/Gib einen Wert/:/Enter a value/);
+   }
+   for(const boundary of ['1',String(max)]){
+    await input.fill(boundary);
+    assert.equal(await input.evaluate(el=>el.validity.valid),true);
+   }
+  }
+  await field('max_image_pixels').fill('201');
+  await section.locator('summary').click();
+  await bar.locator('[type=submit]').click();
+  assert.equal(await section.evaluate(e=>e.open),true);
+  assert.equal(calls.some(c=>c.endpoint==='config'&&c.body),false);
+  await page.locator('#mai-discard').click();
+  assert.equal(await bar.isVisible(),false);
+  for(const [name,initial] of limits)assert.equal(await field(name).inputValue(),String(initial));
+
+  await field('max_image_pixels').fill('108.000001');
+  await field('max_download_bytes').fill('96.5');
+  await field('max_video_download_bytes').fill('1024.25');
+  await bar.locator('[type=submit]').click();
+  await bar.waitFor({state:'hidden'});
+  const saved=calls.find(c=>c.endpoint==='config'&&c.body).body.config;
+  assert.equal(saved.max_image_pixels,108000001);
+  assert.equal(saved.max_download_bytes,96.5*1048576);
+  assert.equal(saved.max_video_download_bytes,1024.25*1048576);
+ });
+}
+
+test('Legacy limits survive an unrelated model edit byte-for-byte, even while a different pipeline runs',async t=>{
+ const f=await fixture(t,'admin',{width:390});if(!f)return;
+ const {page,config,calls,data}=f;
+ const legacy={max_image_pixels:80000001,max_download_bytes:67108865,max_video_download_bytes:4294967295};
+ Object.assign(config,legacy);
+ config.audio.enabled=true;
+ data.processing.pipelines={audio:{running:true,paused:false,accounts:[]}};
+ await page.reload();
+ await page.locator('#mai-audio-settings [data-state=running]').waitFor();
+ const bar=page.locator('#mai-savebar');
+ assert.equal(await bar.isVisible(),false);
+ await page.locator('[data-model-stage=ocr]>summary').click();
+ await page.locator('[name="ocr.model"]').fill('new-ocr');
+ await bar.locator('[type=submit]:enabled').click();
+ await bar.waitFor({state:'hidden'});
+ const saved=calls.find(c=>c.endpoint==='config'&&c.body).body.config;
+ for(const [name,exact] of Object.entries(legacy))assert.equal(saved[name],exact);
+ await page.locator('#mai-advanced-settings summary').click();
+ await page.locator('[name=max_download_bytes]').fill('90');
+ await page.locator('[data-save-blocked]').waitFor();
+ assert.equal(await bar.locator('[type=submit]').isDisabled(),true);
+});

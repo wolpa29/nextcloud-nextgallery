@@ -115,6 +115,35 @@ class EncoderAreaTests(unittest.TestCase):
             if source==(51,29):
                 self.assertFalse(report['resized']);self.assertEqual(sent.crop((0,0,51,29)).tobytes(),image.tobytes())
 
+    def test_jpeg_draft_preserves_oriented_source_and_encoder_geometry(self):
+        from media_ai_resolution import image_box
+        from PIL import ImageOps
+        out=io.BytesIO()
+        with Image.new('L',(8001,2001),color=120) as image:
+            exif=image.getexif()
+            exif[274]=6
+            image.save(out,'JPEG',exif=exif)
+        raw=out.getvalue()
+        original_transpose=ImageOps.exif_transpose
+        decoded=[]
+        def record(image,*args,**kwargs):
+            decoded.append(image.size)
+            return original_transpose(image,*args,**kwargs)
+        report={}
+        with patch.object(ImageOps,'exif_transpose',side_effect=record):
+            wire,mime,_=p.prepare_image(raw,2048,100_000_000,'vision',report,1_048_576)
+        self.assertEqual(len(decoded),1)
+        self.assertLessEqual(decoded[0][0],4001)
+        self.assertEqual((report['source_width'],report['source_height']),(8001,2001))
+        self.assertEqual((report['oriented_width'],report['oriented_height']),(2001,8001))
+        content,canvas=image_box(2001,8001,2048,1_048_576)
+        self.assertEqual((report['content_width'],report['content_height']),content)
+        with Image.open(io.BytesIO(wire)) as prepared:
+            self.assertEqual(prepared.size,canvas)
+        self.assertTrue(report['resized'])
+        with self.assertRaisesRegex(p.PipelineError,'decode memory guard'):
+            p.prepare_image(raw,2048,16_000_000,'vision')
+
     def test_area_ocr_tiles_keep_every_original_pixel(self):
         from PIL import ImageDraw
         data=MultiImageTests().original((240,180));report={}

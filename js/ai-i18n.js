@@ -261,6 +261,18 @@ Object.assign(english,{
  "{done} von {total} abgeschlossen":"{done} of {total} completed",
  "Keine Verarbeitung ausgewählt":"No processing selected"
 });
+Object.assign(english,{
+ "Die Grenzen schützen den Worker beim Laden und Decodieren. Für die Auflösung, die das Modell erhält, gelten die Einstellungen der jeweiligen Verarbeitung.": "These limits protect the worker while loading and decoding files. Each task has separate settings for the resolution sent to the model.",
+ "Auflösung pro Bild oder Videobild (MP)": "Resolution per image or video frame (MP)",
+ "1–200 MP · Standard 100 MP. Ein Megapixel entspricht 1.000.000 Pixeln.": "1–200 MP · Default 100 MP. One megapixel equals 1,000,000 pixels.",
+ "Download pro Bild (MiB)": "Download per image (MiB)",
+ "Download pro Video (MiB)": "Download per video (MiB)",
+ "1–512 MiB · Standard 96 MiB": "1–512 MiB · Default 96 MiB",
+ "1–4.096 MiB · Standard 512 MiB": "1–4,096 MiB · Default 512 MiB",
+ "1 MiB entspricht 1.048.576 Bytes. Überschreitet eine Datei eine Grenze, erscheint sie im Fehlerprotokoll.": "1 MiB equals 1,048,576 bytes. Files that exceed a limit appear in the error log.",
+ "{pixels} MP · {image} MiB je Bild · {video} MiB je Video": "{pixels} MP · {image} MiB per image · {video} MiB per video",
+ "Gib einen Wert zwischen {min} und {max} {unit} ein.": "Enter a value between {min} and {max} {unit}."
+});
 const initialLanguage=window.MediaAIi18n?.language;
 window.MediaAIi18n={
  keywords,

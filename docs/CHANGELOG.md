@@ -1,5 +1,11 @@
 # Version history
 
+## 0.4.56 — 2026-12-29
+
+- Administrators can edit image and video file sizes in MiB and the original image resolution limit in megapixels. The summary shows all three values. Existing saved limits are preserved.
+- New installations default to 96 MiB and 100 MP per image. Face detection uses the configured pixel limit. Large JPEGs can be decoded at a reduced scale before face detection and for model overviews. OCR still uses original-resolution detail tiles.
+- Restart the AI worker after updating. If a previous limit blocked files, adjust the limits under server settings and retry affected tasks in My processing. No index reset is required.
+
 ## 0.4.55 — 2026-12-29
 
 - Video descriptions and image vectors can now use frames from Windows Media videos in ASF containers (.wmv and .asf) when the installed FFmpeg supports the codec.

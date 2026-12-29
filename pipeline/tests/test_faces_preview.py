@@ -77,6 +77,19 @@ class FacesPreviewTests(unittest.TestCase):
                 preview.crop_face(raw, [0.1, 0.1, 0.5, 0.5])
             self.assertIn('pixel guard', str(ctx.exception))
 
+    def test_panorama_preview_uses_source_guard_before_draft(self):
+        raw=io.BytesIO()
+        with Image.new('L',(8192,2048),125) as image:
+            exif=image.getexif()
+            exif[274]=6
+            image.save(raw,'JPEG',exif=exif)
+        self.assertEqual(preview.MAX_IMAGE_PIXELS,100_000_000)
+        with self.assertRaisesRegex(ValueError,'pixel guard'):
+            preview.crop_face(raw.getvalue(),[0,0,1,1],max_pixels=16_000_000)
+        wire=preview.crop_face(raw.getvalue(),[0,0,1,1],size=256,max_pixels=20_000_000)
+        with Image.open(io.BytesIO(wire)) as crop:
+            self.assertEqual(crop.size,(64,256))
+
     def test_crop_with_exif_transposition_closes_handles(self):
         im = Image.new('RGB', (100, 80), 'blue')
         exif = im.getexif()

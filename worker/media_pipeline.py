@@ -317,12 +317,23 @@ def prepare_image(data, max_edge, max_pixels, stage, report=None, model_max_pixe
             for tag, name in [(36867,"datetime_original"),(36868,"datetime_digitized")]:
                 if tag in details:
                     exif[name] = str(details[tag])
+        source_size = original.size
+        oriented_size = source_size[::-1] if raw_exif.get(274) in (5, 6, 7, 8) else source_size
+        # Apply the guard to the original, then ask libjpeg to avoid allocating
+        # the full panorama for an overview. OCR detail tiles use a separate decode.
+        if original.format == "JPEG" and original.width * original.height >= 16_000_000:
+            from media_ai_resolution import draft_jpeg, image_box
+            edge = max_edge
+            if model_max_pixels:
+                edge = max(image_box(*oriented_size, max_edge, model_max_pixels)[0])
+            draft_jpeg(original, edge)
         image = ImageOps.exif_transpose(original).convert("RGB")
-        oriented_size = image.size
+        if original.size == source_size:
+            oriented_size = image.size
         # Fit the entire oriented frame. Never crop, stretch or upscale.
         if model_max_pixels:
             from media_ai_resolution import fit_image
-            image = fit_image(image, max_edge, model_max_pixels, report)
+            image = fit_image(image, max_edge, model_max_pixels, report, source_size=oriented_size)
         else:
             image.thumbnail((max_edge, max_edge), Image.Resampling.LANCZOS)
         buffer = io.BytesIO()
@@ -334,7 +345,7 @@ def prepare_image(data, max_edge, max_pixels, stage, report=None, model_max_pixe
             mime = "image/jpeg"
         wire = buffer.getvalue()
         if report is not None:
-            report.update(source_width=original.width, source_height=original.height,
+            report.update(source_width=source_size[0], source_height=source_size[1],
                 oriented_width=oriented_size[0], oriented_height=oriented_size[1],
                 sent_width=image.width, sent_height=image.height, sent_pixels=image.width*image.height,
                 max_edge=max_edge, resized=(report.get('resized', image.size != oriented_size) if model_max_pixels else image.size != oriented_size), full_frame=True,
@@ -916,7 +927,7 @@ def run(config, store, source, models, limit=100, max_seconds=3600, preprocess=p
                 from inference_gate import hold
                 with hold(config.get('_inference_directory'),getattr(next(iter(models.values())),'url',''),should_stop), ImageBudget(config.get('image_timeout_seconds', 0)), tempfile.TemporaryDirectory(prefix='media-ai-') as temporary:
                     target = publisher.capture(item, source) if publisher else None
-                    maximum = config.get('max_video_download_bytes', 512*1024*1024) if video else config.get("max_download_bytes", 64*1024*1024)
+                    maximum = config.get('max_video_download_bytes', 512*1024*1024) if video else config.get("max_download_bytes", 96*1024*1024)
                     if item.size > maximum:
                         raise PipelineError("Media exceeds configured download limit")
                     if video:
@@ -947,11 +958,11 @@ def run(config, store, source, models, limit=100, max_seconds=3600, preprocess=p
                         heartbeat()
                         current_stage = stage
                         check_budget()
-                        preparation_args = (data, model.config.get("max_edge", 2048), config.get("max_image_pixels", 80_000_000), stage)
+                        preparation_args = (data, model.config.get("max_edge", 2048), config.get("max_image_pixels", 100_000_000), stage)
                         if video:
-                            resized, mime, exif = prepare_video(video_path, config.get('video', {}) | {'max_edge': model.config.get('max_edge', 2048), 'model_max_pixels': model.config.get('model_max_pixels', 0)}, config.get('max_image_pixels', 80_000_000), image_info)
+                            resized, mime, exif = prepare_video(video_path, config.get('video', {}) | {'max_edge': model.config.get('max_edge', 2048), 'model_max_pixels': model.config.get('model_max_pixels', 0)}, config.get('max_image_pixels', 100_000_000), image_info)
                         elif stage == 'ocr' and preprocess is prepare_image:
-                            resized, mime, exif = prepare_ocr(data, model.config, config.get('max_image_pixels', 80_000_000), prepare_image, image_info)
+                            resized, mime, exif = prepare_ocr(data, model.config, config.get('max_image_pixels', 100_000_000), prepare_image, image_info)
                         else:
                             resized, mime, exif = (preprocess(*preparation_args, report=image_info, model_max_pixels=model.config.get('model_max_pixels', 0))
                                 if preprocess is prepare_image else preprocess(*preparation_args))

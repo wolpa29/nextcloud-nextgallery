@@ -36,8 +36,9 @@ def prepare_ocr(data, config, max_pixels, prepare_image, report):
     images = [(overview, mime, 'Bild 1: vollstaendiges Gesamtbild zur Orientierung.')]
     details = []
     with Image.open(io.BytesIO(data)) as original:
-        image = ImageOps.exif_transpose(original).convert('RGB')
-        width, height = image.size
+        # Plan native-resolution tiles before allocating the full pixel buffer.
+        width, height = (original.size[::-1] if original.getexif().get(274) in (5, 6, 7, 8)
+                         else original.size)
         tile_width = tile_height = edge
         if area:
             from media_ai_resolution import image_box
@@ -51,6 +52,8 @@ def prepare_ocr(data, config, max_pixels, prepare_image, report):
             maximum = config.get('max_batch_images', 20)
             if count > maximum:
                 raise PipelineError(f'OCR needs {count} images including the overview; batch limit is {maximum}. Increase batch/context limits or use a larger tile edge. No regions were omitted.')
+            ImageOps.exif_transpose(original, in_place=True)
+            image = original if original.mode == 'RGB' else original.convert('RGB')
             for y in ys:
                 for x in xs:
                     check_budget()
